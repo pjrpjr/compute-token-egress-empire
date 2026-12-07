@@ -63,7 +63,7 @@ BLACKBOX_PACKS: Dict[str, Dict[str, Any]] = {
 
 
 def build_landing_html() -> str:
-    """Render TG-008 compliant <50KB English-first storefront (#FBFBF8/#118453, 0 emojis, 0 CDNs, 0 sslip.io)."""
+    """Render TG-008 compliant <50KB English-first storefront (#FBFBF8/#118453, 0 emojis, 0 CDNs)."""
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
