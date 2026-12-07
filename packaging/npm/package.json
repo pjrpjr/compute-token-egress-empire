@@ -1,0 +1,43 @@
+{
+  "name": "@pjrpjr/empire-egress-mcp",
+  "version": "1.0.1",
+  "description": "Zero-dependency CLI & MCP stdio server for AWS/GCP/Azure -> Cloudflare R2 zero-egress Terraform patches, SLA credit tier verification, and live Causal Bazaar x402 MCP endpoints.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "finops",
+    "aws",
+    "cloudflare-r2",
+    "terraform",
+    "egress",
+    "sla",
+    "x402"
+  ],
+  "homepage": "https://pjrpjr.github.io/compute-token-egress-empire/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pjrpjr/compute-token-egress-empire.git",
+    "directory": "packaging/npm"
+  },
+  "bugs": {
+    "url": "https://github.com/pjrpjr/compute-token-egress-empire/issues"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "bin": {
+    "empire-egress-mcp": "bin/empire-egress-mcp.mjs"
+  },
+  "main": "./src/index.mjs",
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}

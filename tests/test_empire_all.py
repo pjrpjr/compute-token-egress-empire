@@ -341,6 +341,187 @@ class TestComputeEmpireAll(unittest.TestCase):
         self.assertTrue(pkt["ready_to_send"])
         self.assertIn("$12,000", pkt["subject"])
 
+    def test_07_anthropic_messages_exact_usage_and_fail_closed(self) -> None:
+        from engine1_prepaid_blackhole_gateway.prepaid_gateway_server import ReuseThreadingHTTPServer
+
+        should_fail = False
+
+        def exec_fn(prompt: str, model: str, messages=None, max_tokens: int = 512, temperature=None) -> dict:
+            if should_fail:
+                return {"ok": False, "error": "upstream_503"}
+            return {
+                "ok": True,
+                "output": "PONG_LIVE",
+                "provider": "gemini_openai",
+                "model": "gemini-2.5-flash",
+                "latency_ms": 42.5,
+                "prompt_tokens": 1000,
+                "completion_tokens": 500,
+                "prompt_usd_1m": Fraction(15, 100),
+                "completion_usd_1m": Fraction(60, 100),
+            }
+
+        with tempfile.TemporaryDirectory() as td:
+            svc = EmpireGatewayService(data_dir=td, upstream_executor=exec_fn)
+            srv = ReuseThreadingHTTPServer(("127.0.0.1", 0), make_handler(svc))
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+                key = svc.ledger.issue_prepaid_key(
+                    owner_label="anth_buyer",
+                    deposit_usd=Fraction(10, 1),
+                    rail="usdc_base_x402",
+                    payment_ref="0x" + "b" * 64,
+                )["api_key"]
+
+                # GET /health & /v1/models
+                with urllib.request.urlopen(f"{base}/health") as r:
+                    health = json.loads(r.read().decode("utf-8"))
+                self.assertTrue(health["ok"])
+                self.assertIn("https://", health["public_url"])
+                self.assertIn("injected_executor", health["upstream_providers_configured"])
+
+                with urllib.request.urlopen(f"{base}/v1/models") as r:
+                    models = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(models["object"], "list")
+                self.assertGreaterEqual(len(models["data"]), 5)
+
+                # POST /v1/messages with Anthropic x-api-key & content blocks
+                msg_req = urllib.request.Request(
+                    f"{base}/v1/messages",
+                    data=json.dumps(
+                        {
+                            "model": "anthropic/claude-sonnet-4.6",
+                            "system": "Be terse.",
+                            "max_tokens": 64,
+                            "messages": [{"role": "user", "content": [{"type": "text", "text": "Reply PONG_LIVE"}]}],
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "x-api-key": key},
+                    method="POST",
+                )
+                with urllib.request.urlopen(msg_req) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(r.headers.get("X-Empire-Upstream-Provider"), "gemini_openai")
+                    self.assertEqual(r.headers.get("X-Empire-Savings-Pct"), "50.00")
+                    out = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(out["type"], "message")
+                self.assertEqual(out["content"][0]["text"], "PONG_LIVE")
+                self.assertEqual(out["usage"]["input_tokens"], 1000)
+                self.assertEqual(out["usage"]["output_tokens"], 500)
+                self.assertGreaterEqual(float(out["empire_clearing"]["gross_margin_pct"]), 90.0)
+                bal_after_ok = svc.ledger.get_key_status(key)["remaining_fraction"]
+
+                # Fail-closed $0 charge on upstream failure (uncached prompt)
+                should_fail = True
+                fail_req = urllib.request.Request(
+                    f"{base}/v1/chat/completions",
+                    data=json.dumps(
+                        {
+                            "model": "anthropic/claude-sonnet-4.6",
+                            "messages": [{"role": "user", "content": "Brand new uncached prompt for fail closed test"}],
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(fail_req)
+                self.assertEqual(ctx.exception.code, 502)
+                err_body = json.loads(ctx.exception.read().decode("utf-8"))
+                ctx.exception.close()
+                self.assertEqual(err_body["charged_usd"], "0.000000")
+                self.assertEqual(svc.ledger.get_key_status(key)["remaining_fraction"], bal_after_ok)
+                self.assertTrue(svc.ledger.verify_conservation()["ok"])
+            finally:
+                srv.shutdown()
+                srv.server_close()
+
+    def test_08_public_route_registration_isolation_and_portal_hygiene(self) -> None:
+        from http.server import BaseHTTPRequestHandler
+        from unittest.mock import patch
+        from core_cost_crusher.cost_collapse_engine import LiveUpstreamLLMExecutor
+        from engine1_prepaid_blackhole_gateway.prepaid_gateway_server import ReuseThreadingHTTPServer
+        import runtime.empire_hunting_daemon as daemon_mod
+
+        # 1. Verify LiveUpstreamLLMExecutor loads 0600 secret file in-memory without leaking key
+        with tempfile.TemporaryDirectory() as td:
+            sec = Path(td) / "upstream_llm.secret"
+            sec.write_text("GEMINI_API_KEY=unit_test_synthetic_token_not_real\n", encoding="utf-8")
+            ex = LiveUpstreamLLMExecutor(secret_file_paths=(sec,), vault_db_path=Path(td) / "no_vault.db")
+            provs = ex.configured_providers()
+            self.assertIn("gemini_openai", provs)
+
+        # 2. Verify register_public_route posts exact FastMesh schema to /v1/routes/register
+        captured: dict[str, object] = {}
+
+        class _RegHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or "0")
+                captured["path"] = self.path
+                captured["body"] = json.loads(self.rfile.read(n).decode("utf-8"))
+                resp = json.dumps({"ok": True, "route": captured["body"]}).encode("utf-8")
+                self.send_response(201)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(resp)))
+                self.end_headers()
+                self.wfile.write(resp)
+
+        reg_srv = ReuseThreadingHTTPServer(("127.0.0.1", 0), _RegHandler)
+        reg_port = reg_srv.server_address[1]
+        rt = threading.Thread(target=reg_srv.serve_forever, daemon=True)
+        rt.start()
+        try:
+            res = daemon_mod.register_public_route(
+                18908,
+                slug="empire",
+                public_subdomain="empire.fastmesh.dev",
+                gateway_url=f"http://127.0.0.1:{reg_port}/v1/routes/register",
+            )
+            self.assertTrue(res["ok"])
+            self.assertEqual(captured["path"], "/v1/routes/register")
+            self.assertEqual(captured["body"]["upstream_port"], 18908)
+            self.assertEqual(captured["body"]["public_subdomain"], "empire.fastmesh.dev")
+        finally:
+            reg_srv.shutdown()
+            reg_srv.server_close()
+
+        # 3. Verify per-engine TimeoutError isolation inside run_hunt_cycle()
+        with tempfile.TemporaryDirectory() as td:
+            svc = EmpireGatewayService(data_dir=Path(td) / "state")
+            with (
+                patch.object(daemon_mod, "run_outage_ttc_sweep", return_value={"ok": True, "degraded_llm_count": 0, "degraded_cloud_count": 0}),
+                patch.object(daemon_mod, "scan_whale_domains", return_value={"ok": True, "scanned_count": 5, "exposed_whale_count": 2, "whales_ranked": [{"domain": "a.example.com"}]}),
+                patch.object(daemon_mod, "scan_live_depin_subnets", side_effect=TimeoutError("The read operation timed out")),
+                patch.object(daemon_mod, "discover_credit_cohort_targets", return_value={"ok": True, "count": 3}),
+            ):
+                snap = daemon_mod.run_hunt_cycle(service=svc, evidence_dir=Path(td) / "ev")
+            self.assertTrue(snap["ok"])
+            self.assertEqual(snap["engines_ok_count"], 3)
+            self.assertIn("engine2_depin_scanner", snap["engine_errors"])
+            self.assertIsNone(snap["depin_tao_usd"])
+
+        # 4. Verify docs/index.html (<50KB) & server.json wire public HTTPS URL + 4 Bazaar x402 MCP cards
+        repo_root = Path(__file__).resolve().parent.parent
+        portal_raw = (repo_root / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertLess(len(portal_raw.encode("utf-8")), 50_000)
+        self.assertIn("https://empire.fastmesh.dev", portal_raw)
+        for card in (
+            "empire_zero_egress_terraform_surgeon_v1",
+            "empire_cloud_sla_refund_witness_v1",
+            "empire_prepaid_compileout_gateway_v1",
+            "empire_compute_warrant_waterfall_v1",
+        ):
+            self.assertIn(f"https://bazaar.fastmesh.dev/x402/cards/{card}/mcp", portal_raw)
+        srv_json = json.loads((repo_root / "server.json").read_text(encoding="utf-8"))
+        remote_urls = [r["url"] for r in srv_json.get("remotes") or []]
+        self.assertIn("https://empire.fastmesh.dev/mcp", remote_urls)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "compute-egress-surgeon"
+version = "1.0.0"
+description = "Zero-dependency CLI & MCP server for AWS/GCP/Azure -> Cloudflare R2 zero-egress Terraform patches, RFC-3161 SLA credit claims, and live Causal Bazaar x402 MCP endpoints."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.12"
+authors = [
+  {name = "Compute Token & Egress Arbitrage Empire Contributors"}
+]
+keywords = ["finops", "aws", "cloudflare-r2", "terraform", "egress", "sla", "rfc3161", "mcp", "x402"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: System :: Networking",
+  "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://pjrpjr.github.io/compute-token-egress-empire/"
+Repository = "https://github.com/pjrpjr/compute-token-egress-empire"
+Issues = "https://github.com/pjrpjr/compute-token-egress-empire/issues"
+
+[project.scripts]
+compute-egress-surgeon = "compute_egress_surgeon.cli:main"
+empire-egress-mcp = "compute_egress_surgeon.mcp_stdio:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["compute_egress_surgeon*"]

@@ -454,21 +454,321 @@ class ZeroEgressHypergraphSolver:
         }
 
 
+# Multi-provider OpenAI-compatible live upstream LLM catalog (exact published wholesale Fraction rates per 1M tokens)
+UPSTREAM_PROVIDER_CATALOG: Tuple[Dict[str, Any], ...] = (
+    {
+        "provider": "openrouter",
+        "env_vars": ("OPENROUTER_API_KEY",),
+        "vault_domains": ("openrouter.ai",),
+        "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+        "default_model": "deepseek/deepseek-chat",
+        "prompt_usd_1m": Fraction(27, 100),
+        "completion_usd_1m": Fraction(110, 100),
+        "extra_headers": {"HTTP-Referer": "https://empire.fastmesh.dev", "X-Title": "Compute Empire Clearinghouse"},
+    },
+    {
+        "provider": "groq",
+        "env_vars": ("GROQ_API_KEY",),
+        "vault_domains": ("console.groq.com", "api.groq.com"),
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "default_model": "llama-3.3-70b-versatile",
+        "prompt_usd_1m": Fraction(59, 100),
+        "completion_usd_1m": Fraction(79, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "together",
+        "env_vars": ("TOGETHER_API_KEY",),
+        "vault_domains": ("api.together.ai", "together.xyz"),
+        "endpoint": "https://api.together.xyz/v1/chat/completions",
+        "default_model": "meta-llama/Llama-3.3-70B-Instruct-Turbo",
+        "prompt_usd_1m": Fraction(18, 100),
+        "completion_usd_1m": Fraction(60, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "fireworks",
+        "env_vars": ("FIREWORKS_API_KEY",),
+        "vault_domains": ("fireworks.ai", "app.fireworks.ai"),
+        "endpoint": "https://api.fireworks.ai/inference/v1/chat/completions",
+        "default_model": "accounts/fireworks/models/deepseek-v3",
+        "prompt_usd_1m": Fraction(20, 100),
+        "completion_usd_1m": Fraction(80, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "siliconflow",
+        "env_vars": ("SILICONFLOW_API_KEY",),
+        "vault_domains": ("cloud.siliconflow.cn",),
+        "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
+        "default_model": "Qwen/Qwen2.5-7B-Instruct",
+        "prompt_usd_1m": Fraction(10, 100),
+        "completion_usd_1m": Fraction(20, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "gemini_openai",
+        "env_vars": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        "vault_domains": ("generativelanguage.googleapis.com", "aistudio.google.com"),
+        "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "default_model": "gemini-2.5-flash",
+        "prompt_usd_1m": Fraction(15, 100),
+        "completion_usd_1m": Fraction(60, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "deepseek",
+        "env_vars": ("DEEPSEEK_API_KEY",),
+        "vault_domains": ("platform.deepseek.com", "api.deepseek.com"),
+        "endpoint": "https://api.deepseek.com/v1/chat/completions",
+        "default_model": "deepseek-chat",
+        "prompt_usd_1m": Fraction(27, 100),
+        "completion_usd_1m": Fraction(110, 100),
+        "extra_headers": {},
+    },
+)
+
+
+def _read_dotenv_file_in_memory(path: Path) -> Dict[str, str]:
+    """Read KEY=VALUE pairs from a 0600 local secret file strictly in memory (zero echo)."""
+    vals: Dict[str, str] = {}
+    if not path.is_file():
+        return vals
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return vals
+    for ln in raw.splitlines():
+        line = ln.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and v:
+            vals[k] = v
+    return vals
+
+
+def _read_vault_api_keys_in_memory(vault_db: Optional[Path] = None) -> Dict[str, str]:
+    """Read stored API keys from local register-anything 0600 vault in read-only mode (zero echo)."""
+    db_path = vault_db or (Path.home() / ".causal-store-v2" / "register_anything_vault.db")
+    if not db_path.is_file():
+        return {}
+    out: Dict[str, str] = {}
+    try:
+        with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)) as conn:
+            rows = conn.execute(
+                "SELECT domain, api_key FROM accounts WHERE api_key IS NOT NULL AND length(trim(api_key)) > 0"
+            ).fetchall()
+            for dom, key in rows:
+                d = str(dom or "").strip().lower()
+                k = str(key or "").strip()
+                if d and k:
+                    out[d] = k
+    except (sqlite3.Error, OSError):
+        return {}
+    return out
+
+
+class LiveUpstreamLLMExecutor:
+    """Zero-secret multi-provider live LLM completion executor with automatic provider failover."""
+
+    def __init__(
+        self,
+        *,
+        secret_file_paths: Sequence[Path] = (),
+        vault_db_path: Optional[Path] = None,
+        timeout: float = 20.0,
+    ) -> None:
+        self._secret_files = tuple(Path(p) for p in secret_file_paths)
+        self._vault_db_path = vault_db_path
+        self.timeout = float(timeout)
+
+    def _candidate_secret_files(self) -> List[Path]:
+        files: List[Path] = []
+        env_file = os.environ.get("EMPIRE_UPSTREAM_ENV_FILE", "").strip()
+        if env_file:
+            files.append(Path(env_file))
+        files.extend(self._secret_files)
+        return files
+
+    def _resolve_provider_chain(self) -> List[Tuple[Dict[str, Any], str, str]]:
+        """Return ordered list of (provider_spec, api_key, model_override) strictly in memory."""
+        file_env: Dict[str, str] = {}
+        for fp in self._candidate_secret_files():
+            file_env.update(_read_dotenv_file_in_memory(fp))
+        vault_keys = _read_vault_api_keys_in_memory(self._vault_db_path)
+
+        preferred = (
+            os.environ.get("EMPIRE_UPSTREAM_PROVIDER")
+            or file_env.get("EMPIRE_UPSTREAM_PROVIDER")
+            or ""
+        ).strip().lower()
+        model_override = (
+            os.environ.get("EMPIRE_UPSTREAM_MODEL")
+            or file_env.get("EMPIRE_UPSTREAM_MODEL")
+            or ""
+        ).strip()
+
+        resolved: List[Tuple[Dict[str, Any], str, str]] = []
+        for spec in UPSTREAM_PROVIDER_CATALOG:
+            key = ""
+            for ev in spec["env_vars"]:
+                val = os.environ.get(ev, "").strip() or file_env.get(ev, "").strip()
+                if val:
+                    key = val
+                    break
+            if not key:
+                for dom in spec["vault_domains"]:
+                    val = vault_keys.get(dom, "").strip()
+                    if val:
+                        key = val
+                        break
+            if key:
+                chosen_model = model_override if (preferred and spec["provider"] == preferred and model_override) else (
+                    model_override if (not preferred and len(resolved) == 0 and model_override and spec["provider"] == "gemini_openai") else ""
+                )
+                resolved.append((spec, key, chosen_model))
+
+        if preferred:
+            resolved.sort(key=lambda item: 0 if item[0]["provider"] == preferred else 1)
+        return resolved
+
+    def configured_providers(self) -> List[str]:
+        """Return names of live upstream LLM providers currently backed by credentials (zero secrets)."""
+        return [spec["provider"] for spec, _, _ in self._resolve_provider_chain()]
+
+    def __call__(
+        self,
+        *,
+        prompt: str,
+        model: str,
+        messages: Optional[Sequence[Mapping[str, Any]]] = None,
+        max_tokens: int = 512,
+        temperature: Optional[float] = None,
+    ) -> dict[str, Any]:
+        chain = self._resolve_provider_chain()
+        if not chain:
+            return {"ok": False, "error": "upstream_llm_key_unconfigured_for_uncached_miss"}
+
+        req_messages: List[Dict[str, str]] = []
+        if messages:
+            for m in messages:
+                if not isinstance(m, Mapping):
+                    continue
+                role = str(m.get("role") or "user").strip()
+                content = m.get("content")
+                if isinstance(content, list):
+                    text_parts = [
+                        str(blk.get("text") or "")
+                        for blk in content
+                        if isinstance(blk, Mapping) and blk.get("type") in (None, "text", "input_text")
+                    ]
+                    content_str = "\n".join(p for p in text_parts if p).strip()
+                else:
+                    content_str = str(content or "").strip()
+                if role in ("system", "user", "assistant") and content_str:
+                    req_messages.append({"role": role, "content": content_str})
+        if not req_messages:
+            req_messages = [{"role": "user", "content": prompt}]
+
+        errors: List[str] = []
+        capped_tokens = max(16, min(4096, int(max_tokens or 512)))
+
+        for spec, api_key, override_model in chain:
+            prov = spec["provider"]
+            # Use requested model directly on OpenRouter; map to provider's live wholesale model elsewhere
+            if override_model:
+                target_model = override_model
+            elif prov == "openrouter" and "/" in model:
+                target_model = model
+            else:
+                target_model = str(spec["default_model"])
+
+            payload: Dict[str, Any] = {
+                "model": target_model,
+                "messages": req_messages,
+                "max_tokens": capped_tokens,
+            }
+            if temperature is not None:
+                payload["temperature"] = float(temperature)
+
+            headers = {"Authorization": f"Bearer {api_key}", **spec.get("extra_headers", {})}
+            t0 = time.monotonic()
+            up_res = fetch_public_json(
+                spec["endpoint"],
+                method="POST",
+                headers=headers,
+                payload=payload,
+                timeout=self.timeout,
+            )
+            lat_ms = round((time.monotonic() - t0) * 1000.0, 2)
+            if not up_res.get("ok"):
+                err_code = up_res.get("status") or up_res.get("error") or "unreachable"
+                errors.append(f"{prov}:{err_code}")
+                continue
+
+            data = up_res.get("data") or {}
+            choices = data.get("choices") or []
+            if not choices or not isinstance(choices[0], Mapping):
+                errors.append(f"{prov}:empty_choices")
+                continue
+            msg_obj = choices[0].get("message") or {}
+            out_text = msg_obj.get("content")
+            if not isinstance(out_text, str) or not out_text.strip():
+                errors.append(f"{prov}:empty_content")
+                continue
+
+            usage_raw = data.get("usage") if isinstance(data.get("usage"), Mapping) else {}
+            p_toks = int(usage_raw.get("prompt_tokens") or 0) or None
+            c_toks = int(usage_raw.get("completion_tokens") or 0) or None
+            return {
+                "ok": True,
+                "output": out_text,
+                "provider": prov,
+                "model": str(data.get("model") or target_model),
+                "latency_ms": lat_ms,
+                "prompt_tokens": p_toks,
+                "completion_tokens": c_toks,
+                "prompt_usd_1m": spec["prompt_usd_1m"],
+                "completion_usd_1m": spec["completion_usd_1m"],
+            }
+
+        return {
+            "ok": False,
+            "error": "all_upstream_providers_failed:" + ",".join(errors[:5]),
+        }
+
+
 class FleetArbitrageRouter:
     """F03 + Smart-Router selector fusing live OpenRouter/Vast pricing + free burst tiers."""
 
-    def __init__(self, cache: GlobalSemanticCache, compiler: CompileOutDFACompiler) -> None:
+    def __init__(
+        self,
+        cache: GlobalSemanticCache,
+        compiler: CompileOutDFACompiler,
+        *,
+        default_upstream_executor: Optional[Any] = None,
+    ) -> None:
         self.cache = cache
         self.compiler = compiler
+        self.default_upstream_executor = default_upstream_executor
+
+    @staticmethod
+    def model_rate_pair(model_id: str) -> Tuple[Fraction, Fraction]:
+        clean = (model_id or "").strip().lower()
+        for entry in LLM_PRICE_CATALOG:
+            if entry["model"].lower() == clean or entry["model"].split("/")[-1].lower() == clean:
+                return entry["prompt_usd_1m"], entry["completion_usd_1m"]
+        return Fraction(3, 1), Fraction(15, 1)  # standard frontier retail pair ($3/$15 per 1M)
 
     @staticmethod
     def model_blended_usd_1m(model_id: str, prompt_ratio: Fraction = Fraction(3, 4)) -> Fraction:
-        for entry in LLM_PRICE_CATALOG:
-            if entry["model"] == model_id:
-                return entry["prompt_usd_1m"] * prompt_ratio + entry["completion_usd_1m"] * (
-                    Fraction(1, 1) - prompt_ratio
-                )
-        return Fraction(6, 1)  # conservative frontier fallback $6/1M
+        p_rate, c_rate = FleetArbitrageRouter.model_rate_pair(model_id)
+        return p_rate * prompt_ratio + c_rate * (Fraction(1, 1) - prompt_ratio)
 
     @staticmethod
     def fetch_live_openrouter_cheapest(
@@ -524,9 +824,14 @@ class FleetArbitrageRouter:
         task_kind: str = "auto",
         response_format: Optional[str] = None,
         est_tokens: int = 1500,
+        messages: Optional[Sequence[Mapping[str, Any]]] = None,
+        max_tokens: int = 512,
+        temperature: Optional[float] = None,
+        bypass_cache: bool = False,
         upstream_executor: Optional[Any] = None,
     ) -> dict[str, Any]:
         """Run SemanticCache -> V4-01 CompileOut DFA -> Wholesale Multi-Provider Route cascade."""
+        baseline_p_1m, baseline_c_1m = self.model_rate_pair(baseline_model)
         baseline_1m = self.model_blended_usd_1m(baseline_model)
         tok_frac = Fraction(max(1, int(est_tokens)), 1_000_000)
         retail_cost = baseline_1m * tok_frac
@@ -536,20 +841,22 @@ class FleetArbitrageRouter:
             billed_price = Fraction(1, 10000)
             retail_cost = billed_price * 2
 
-        cached = self.cache.lookup(namespace=task_kind, prompt=prompt)
-        if cached:
-            return {
-                "ok": True,
-                "execution_tier": "global_semantic_cache",
-                "cache_hit": True,
-                "match_type": cached["match_type"],
-                "compile_out_hit": False,
-                "routed_model": "cache://zero-upstream",
-                "retail_cost_usd": retail_cost,
-                "billed_price_usd": billed_price,
-                "actual_cogs_usd": Fraction(0, 1),
-                "output": cached["response"],
-            }
+        if not bypass_cache:
+            cached = self.cache.lookup(namespace=task_kind, prompt=prompt)
+            if cached:
+                return {
+                    "ok": True,
+                    "execution_tier": "global_semantic_cache",
+                    "cache_hit": True,
+                    "match_type": cached["match_type"],
+                    "compile_out_hit": False,
+                    "routed_model": "cache://zero-upstream",
+                    "upstream_provider": "semantic_cache",
+                    "retail_cost_usd": retail_cost,
+                    "billed_price_usd": billed_price,
+                    "actual_cogs_usd": Fraction(0, 1),
+                    "output": cached["response"],
+                }
 
         compiled = self.compiler.try_execute_surrogate(
             prompt=prompt, task_kind=task_kind, response_format=response_format
@@ -562,6 +869,7 @@ class FleetArbitrageRouter:
                 "cache_hit": False,
                 "compile_out_hit": True,
                 "routed_model": "dfa://zero-llm-hotpath",
+                "upstream_provider": "dfa_surrogate",
                 "retail_cost_usd": retail_cost,
                 "billed_price_usd": billed_price,
                 "actual_cogs_usd": Fraction(0, 1),
@@ -572,33 +880,55 @@ class FleetArbitrageRouter:
         wholesale_1m = self.model_blended_usd_1m(target_model)
         actual_cogs = wholesale_1m * tok_frac
 
-        # Execute upstream completion via injected live executor or configured OpenRouter/OpenAI key
-        if upstream_executor is not None:
-            up_res = upstream_executor(prompt=prompt, model=target_model)
-            if not up_res.get("ok"):
-                return {"ok": False, "error": up_res.get("error", "upstream_failed"), "actual_cogs_usd": Fraction(0, 1)}
-            out_payload = up_res["output"]
-        else:
-            api_key = os.environ.get("OPENROUTER_API_KEY", "").strip()
-            if api_key:
-                up_res = fetch_public_json(
-                    "https://openrouter.ai/api/v1/chat/completions",
-                    method="POST",
-                    headers={"Authorization": f"Bearer {api_key}"},
-                    payload={"model": target_model, "messages": [{"role": "user", "content": prompt}], "max_tokens": 512},
-                    timeout=20.0,
+        executor = upstream_executor if upstream_executor is not None else self.default_upstream_executor
+        if executor is None:
+            executor = LiveUpstreamLLMExecutor()
+
+        try:
+            up_res = executor(
+                prompt=prompt,
+                model=target_model,
+                messages=messages,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            )
+        except TypeError:
+            # Backward compatibility for simple 2-arg callables (prompt, model)
+            up_res = executor(prompt=prompt, model=target_model)
+
+        if not up_res.get("ok"):
+            return {
+                "ok": False,
+                "error": up_res.get("error", "upstream_failed"),
+                "recommended_model": target_model,
+                "actual_cogs_usd": Fraction(0, 1),
+            }
+
+        out_payload = up_res["output"]
+        routed_model = str(up_res.get("model") or target_model)
+        upstream_provider = str(up_res.get("provider") or "live_upstream")
+
+        # Recompute exact Fraction billing & COGS from real upstream token counts when returned
+        p_toks = up_res.get("prompt_tokens")
+        c_toks = up_res.get("completion_tokens")
+        if isinstance(p_toks, int) and isinstance(c_toks, int) and (p_toks + c_toks) > 0:
+            retail_cost = (
+                Fraction(p_toks, 1_000_000) * baseline_p_1m
+                + Fraction(c_toks, 1_000_000) * baseline_c_1m
+            )
+            billed_price = retail_cost * Fraction(1, 2)
+            if billed_price < Fraction(1, 10000):
+                billed_price = Fraction(1, 10000)
+                retail_cost = billed_price * 2
+            w_p = up_res.get("prompt_usd_1m")
+            w_c = up_res.get("completion_usd_1m")
+            if isinstance(w_p, Fraction) and isinstance(w_c, Fraction):
+                actual_cogs = (
+                    Fraction(p_toks, 1_000_000) * w_p
+                    + Fraction(c_toks, 1_000_000) * w_c
                 )
-                if not up_res["ok"]:
-                    return {"ok": False, "error": f"openrouter_exec_http_{up_res.get('status')}", "actual_cogs_usd": Fraction(0, 1)}
-                choices = (up_res["data"] or {}).get("choices") or []
-                out_payload = choices[0]["message"]["content"] if choices else up_res["data"]
             else:
-                return {
-                    "ok": False,
-                    "error": "upstream_llm_key_unconfigured_for_uncached_miss",
-                    "recommended_model": target_model,
-                    "actual_cogs_usd": Fraction(0, 1),
-                }
+                actual_cogs = wholesale_1m * Fraction(p_toks + c_toks, 1_000_000)
 
         self.cache.put(namespace=task_kind, prompt=prompt, response=out_payload)
         return {
@@ -606,7 +936,14 @@ class FleetArbitrageRouter:
             "execution_tier": "wholesale_smart_route",
             "cache_hit": False,
             "compile_out_hit": False,
-            "routed_model": target_model,
+            "routed_model": routed_model,
+            "upstream_provider": upstream_provider,
+            "upstream_latency_ms": up_res.get("latency_ms"),
+            "upstream_usage": (
+                {"prompt_tokens": p_toks, "completion_tokens": c_toks, "total_tokens": p_toks + c_toks}
+                if isinstance(p_toks, int) and isinstance(c_toks, int)
+                else None
+            ),
             "retail_cost_usd": retail_cost,
             "billed_price_usd": billed_price,
             "actual_cogs_usd": actual_cogs,

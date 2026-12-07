@@ -15,9 +15,11 @@ from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 from urllib.parse import urlsplit
 
 from core_cost_crusher.cost_collapse_engine import (
+    LLM_PRICE_CATALOG,
     CompileOutDFACompiler,
     FleetArbitrageRouter,
     GlobalSemanticCache,
+    LiveUpstreamLLMExecutor,
     ZeroEgressHypergraphSolver,
 )
 from core_cost_crusher.exact_ledger import ExactEmpireLedger, usd_str
@@ -28,9 +30,14 @@ X402_CHAIN_ID = 8453
 X402_USDC_CONTRACT = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 X402_PAY_TO = os.environ.get("EMPIRE_PAY_TO", "0x3A12566500467fa34987BB54791E450680Aa4d7B")
 BAZAAR_URL = os.environ.get("BAZAAR_STORE_URL", "https://bazaar.fastmesh.dev").rstrip("/")
+PUBLIC_GATEWAY_URL = os.environ.get("EMPIRE_PUBLIC_URL", "https://empire.fastmesh.dev").rstrip("/")
 CREEM_WALLET_URL = f"{BAZAAR_URL}/wallet"
 BASE_RPC_URL = os.environ.get("BASE_RPC_URL", "https://mainnet.base.org")
 ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
+
+
+class ReuseThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
 
 # Track B fixed-outcome blackbox SKUs (hiding internal crushed token/egress COGS for 95%-98% gross margin)
 BLACKBOX_PACKS: Dict[str, Dict[str, Any]] = {
@@ -113,12 +120,18 @@ footer{{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);font-s
       <p>Target AWS/GCP accounts bleeding $30k+/mo on NAT/S3 egress or uncollected SLA outages. Verified savings &amp; refund recovery split only.</p>
     </div>
   </div>
-  <h2 id="quickstart">1-Line Drop-In Integration</h2>
-  <pre>export OPENAI_BASE_URL="https://bazaar.fastmesh.dev/x402/cards/empire_prepaid_compileout_gateway_v1/mcp"
+  <h2 id="quickstart">1-Line Drop-In Integration (Live Public HTTPS)</h2>
+  <pre>export OPENAI_BASE_URL="{PUBLIC_GATEWAY_URL}/v1"
+# Live Public Gateway: {PUBLIC_GATEWAY_URL} (/v1/chat/completions, /v1/messages, /v1/blackbox/*, /mcp, /health)
+# Causal Bazaar x402 MCP Endpoints:
+#   {BAZAAR_URL}/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp
+#   {BAZAAR_URL}/x402/cards/empire_cloud_sla_refund_witness_v1/mcp
+#   {BAZAAR_URL}/x402/cards/empire_prepaid_compileout_gateway_v1/mcp
+#   {BAZAAR_URL}/x402/cards/empire_compute_warrant_waterfall_v1/mcp
 # Direct x402 Base Mainnet USDC (chain 8453): {X402_PAY_TO}
 # Creem Live Fiat Checkout ($9/$19/$49/$79/$199/$249): {CREEM_WALLET_URL}</pre>
   <footer>
-    Non-custodial exact-Fraction clearing ledger. Fail-closed $0 charge on upstream error. Official storefront: <a href="{BAZAAR_URL}">bazaar.fastmesh.dev</a>.
+    Non-custodial exact-Fraction clearing ledger. Fail-closed $0 charge on upstream error. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | Storefront: <a href="{BAZAAR_URL}">bazaar.fastmesh.dev</a>.
   </footer>
 </div>
 </body>
@@ -140,9 +153,26 @@ class EmpireGatewayService:
         self.cache = GlobalSemanticCache(self.data_dir / "semantic_cache.sqlite3")
         self.compiler = CompileOutDFACompiler()
         self.egress_solver = ZeroEgressHypergraphSolver()
-        self.router = FleetArbitrageRouter(self.cache, self.compiler)
+        self.live_upstream = LiveUpstreamLLMExecutor(
+            secret_file_paths=(
+                self.data_dir / "upstream_llm.secret",
+                self.data_dir.parent / "state" / "upstream_llm.secret",
+                self.data_dir.parent / ".upstream_llm.env",
+                self.data_dir / ".upstream_llm.env",
+            )
+        )
         self.upstream_executor = upstream_executor
+        self.router = FleetArbitrageRouter(
+            self.cache,
+            self.compiler,
+            default_upstream_executor=upstream_executor if upstream_executor is not None else self.live_upstream,
+        )
         self._creem_secret = os.environ.get("CREEM_WEBHOOK_SECRET", "").strip()
+
+    def configured_upstream_providers(self) -> list[str]:
+        if self.upstream_executor is not None:
+            return ["injected_executor"]
+        return self.live_upstream.configured_providers()
 
     def verify_creem_or_usdc_topup(self, payload: Mapping[str, Any]) -> dict[str, Any]:
         """Verify live Creem webhook signature / Bazaar USDC tx / Base Mainnet tx and mint sk-empire-* key."""
@@ -216,25 +246,56 @@ class EmpireGatewayService:
 
         return {"ok": False, "error": f"unsupported_rail:{rail}"}
 
-    def handle_chat_completion(self, *, api_key: str, body: Mapping[str, Any]) -> Tuple[int, dict[str, str], dict[str, Any]]:
-        """Execute Track A 50%-off transparent SLA smart-routed LLM completion."""
+    def handle_chat_completion(
+        self,
+        *,
+        api_key: str,
+        body: Mapping[str, Any],
+        anthropic_format: bool = False,
+    ) -> Tuple[int, dict[str, str], dict[str, Any]]:
+        """Execute Track A 50%-off transparent SLA smart-routed LLM completion (OpenAI & Anthropic formats)."""
         key_info = self.ledger.get_key_status(api_key)
         if not key_info:
             return 401, {}, {"ok": False, "error": "invalid_prepaid_key"}
         if key_info["status"] != "active":
             return 403, {}, {"ok": False, "error": f"key_status:{key_info['status']}"}
 
-        messages = body.get("messages") or []
-        if not isinstance(messages, list) or not messages:
+        raw_messages = body.get("messages") or []
+        if not isinstance(raw_messages, list) or not raw_messages:
             return 400, {}, {"ok": False, "error": "messages_must_be_non_empty_list"}
-        prompt = "\n".join(str(m.get("content") or "") for m in messages if isinstance(m, dict)).strip()
+
+        normalized_messages: list[dict[str, str]] = []
+        sys_prompt = body.get("system")
+        if isinstance(sys_prompt, str) and sys_prompt.strip():
+            normalized_messages.append({"role": "system", "content": sys_prompt.strip()})
+        for m in raw_messages:
+            if not isinstance(m, Mapping):
+                continue
+            role = str(m.get("role") or "user").strip()
+            content = m.get("content")
+            if isinstance(content, list):
+                text_parts = [
+                    str(blk.get("text") or "")
+                    for blk in content
+                    if isinstance(blk, Mapping) and blk.get("type") in (None, "text", "input_text")
+                ]
+                content_str = "\n".join(p for p in text_parts if p).strip()
+            else:
+                content_str = str(content or "").strip()
+            if content_str:
+                normalized_messages.append({"role": role if role in ("system", "user", "assistant") else "user", "content": content_str})
+
+        prompt = "\n".join(m["content"] for m in normalized_messages).strip()
         if not prompt:
             return 400, {}, {"ok": False, "error": "empty_prompt"}
 
         baseline_model = str(body.get("model") or "anthropic/claude-sonnet-4.6")
         task_kind = str(body.get("task_kind") or "auto")
         resp_fmt = str(body.get("response_format") or "") or None
-        est_tokens = max(200, min(64000, len(prompt) // 3 + 400))
+        max_tokens = int(body.get("max_tokens") or 512)
+        temperature = body.get("temperature")
+        bypass_cache = bool(body.get("bypass_cache"))
+        est_tokens = max(200, min(64000, len(prompt) // 3 + max_tokens))
 
         exec_res = self.router.route_and_execute(
             prompt=prompt,
@@ -242,6 +303,10 @@ class EmpireGatewayService:
             task_kind=task_kind,
             response_format=resp_fmt,
             est_tokens=est_tokens,
+            messages=normalized_messages,
+            max_tokens=max_tokens,
+            temperature=float(temperature) if temperature is not None else None,
+            bypass_cache=bypass_cache,
             upstream_executor=self.upstream_executor,
         )
         if not exec_res.get("ok"):
@@ -257,9 +322,11 @@ class EmpireGatewayService:
         if not charge.get("ok"):
             return 402, {}, charge
 
+        upstream_provider = str(exec_res.get("upstream_provider") or "live_upstream")
         receipt_body = {
             "tx_id": charge["tx_id"],
             "tier": exec_res["execution_tier"],
+            "upstream_provider": upstream_provider,
             "routed_model": exec_res["routed_model"],
             "billed_usd": charge["billed_usd"],
             "actual_cogs_usd": charge["actual_cogs_usd"],
@@ -270,17 +337,46 @@ class EmpireGatewayService:
             "X-Empire-Cache-Status": "HIT" if exec_res["cache_hit"] else "MISS",
             "X-Empire-CompileOut": "HIT" if exec_res["compile_out_hit"] else "ABSTAIN",
             "X-Empire-Upstream-Tier": exec_res["routed_model"],
+            "X-Empire-Upstream-Provider": upstream_provider,
             "X-Empire-Savings-Pct": "50.00",
             "X-Empire-Gross-Margin-Pct": str(charge["gross_margin_pct"]),
             "X-Empire-Receipt-Sha256": r_sha,
         }
-        return 200, hdrs, {
+        clearing_meta = {
+            **receipt_body,
+            "remaining_usd": charge["remaining_usd"],
+            "receipt_sha256": r_sha,
+            "upstream_latency_ms": exec_res.get("upstream_latency_ms"),
+            "upstream_usage": exec_res.get("upstream_usage"),
+        }
+        out_val = exec_res["output"]
+        if anthropic_format:
+            text_out = out_val if isinstance(out_val, str) else json.dumps(out_val, ensure_ascii=False)
+            usage = exec_res.get("upstream_usage") or {}
+            return 200, hdrs, {
+                "id": f"msg_{r_sha[:16]}",
+                "type": "message",
+                "role": "assistant",
+                "model": exec_res["routed_model"],
+                "content": [{"type": "text", "text": text_out}],
+                "stop_reason": "end_turn",
+                "usage": {
+                    "input_tokens": int(usage.get("prompt_tokens") or 0),
+                    "output_tokens": int(usage.get("completion_tokens") or 0),
+                },
+                "empire_clearing": clearing_meta,
+            }
+        resp_obj: dict[str, Any] = {
             "id": f"chatcmpl-{r_sha[:16]}",
             "object": "chat.completion",
+            "created": int(time.time()),
             "model": exec_res["routed_model"],
-            "choices": [{"index": 0, "message": {"role": "assistant", "content": exec_res["output"]}, "finish_reason": "stop"}],
-            "empire_clearing": {**receipt_body, "remaining_usd": charge["remaining_usd"], "receipt_sha256": r_sha},
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": out_val}, "finish_reason": "stop"}],
+            "empire_clearing": clearing_meta,
         }
+        if exec_res.get("upstream_usage"):
+            resp_obj["usage"] = exec_res["upstream_usage"]
+        return 200, hdrs, resp_obj
 
     def handle_blackbox_pack(self, *, pack_id: str, api_key: str, body: Mapping[str, Any]) -> Tuple[int, dict[str, Any]]:
         """Execute Track B 95%-98% gross-margin fixed-outcome blackbox packs."""
@@ -458,22 +554,28 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, x-api-key, Mcp-Session-Id")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             if extra_headers:
                 for k, v in extra_headers.items():
                     self.send_header(k, v)
             self.end_headers()
             self.wfile.write(body)
 
-        def _read_json(self) -> dict[str, Any]:
+        def _read_raw_and_json(self) -> Tuple[str, dict[str, Any]]:
             n = int(self.headers.get("Content-Length") or "0")
             if n <= 0 or n > 2 * 1024 * 1024:
-                return {}
-            raw = self.rfile.read(n)
+                return "", {}
+            raw = self.rfile.read(n).decode("utf-8", errors="replace")
             try:
-                val = json.loads(raw.decode("utf-8"))
-                return val if isinstance(val, dict) else {}
+                val = json.loads(raw)
+                return raw, (val if isinstance(val, dict) else {})
             except ValueError:
-                return {}
+                return raw, {}
+
+        def do_OPTIONS(self) -> None:  # noqa: N802
+            self._send(204, b"")
 
         def do_GET(self) -> None:  # noqa: N802
             path = urlsplit(self.path).path
@@ -484,37 +586,76 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                 cons = service.ledger.verify_conservation()
                 extra = telemetry_provider() if telemetry_provider else {}
                 payload = {
-                    "ok": cons["ok"],
+                    **extra,
+                    "ok": cons["ok"] and bool(extra.get("ok", True)),
                     "service": "compute-token-egress-empire",
+                    "public_url": PUBLIC_GATEWAY_URL,
                     "utc": utc_now(),
                     "ledger_conservation": cons,
+                    "upstream_providers_configured": service.configured_upstream_providers(),
                     "x402_pay_to": X402_PAY_TO,
                     "creem_wallet_url": CREEM_WALLET_URL,
-                    **extra,
                 }
                 self._send(200, json.dumps(payload).encode("utf-8"))
+                return
+            if path == "/v1/models":
+                models = [
+                    {
+                        "id": m["model"],
+                        "object": "model",
+                        "owned_by": m["provider"],
+                        "tier": m["tier"],
+                        "sla_discount_pct": 50,
+                    }
+                    for m in LLM_PRICE_CATALOG
+                ]
+                self._send(200, json.dumps({"object": "list", "data": models}).encode("utf-8"))
                 return
             if path == "/pricing":
                 packs = {
                     k: {"price_usd": usd_str(v["price_usd"]), "description": v["description"]}
                     for k, v in BLACKBOX_PACKS.items()
                 }
-                self._send(200, json.dumps({"ok": True, "track_a": "50_pct_off_frontier_retail", "track_b_packs": packs, "creem_wallet_url": CREEM_WALLET_URL, "x402_pay_to": X402_PAY_TO}).encode("utf-8"))
+                self._send(200, json.dumps({"ok": True, "public_url": PUBLIC_GATEWAY_URL, "track_a": "50_pct_off_frontier_retail", "track_b_packs": packs, "creem_wallet_url": CREEM_WALLET_URL, "x402_pay_to": X402_PAY_TO}).encode("utf-8"))
                 return
             self._send(404, b'{"ok":false,"error":"not_found"}')
 
         def do_POST(self) -> None:  # noqa: N802
             path = urlsplit(self.path).path
-            body = self._read_json()
+            raw_body, body = self._read_raw_and_json()
             hdrs = {k.lower(): v for k, v in self.headers.items()}
-            auth = hdrs.get("authorization", "").removeprefix("Bearer ").strip()
+            auth = (
+                hdrs.get("authorization", "").removeprefix("Bearer ").strip()
+                or hdrs.get("x-api-key", "").strip()
+            )
 
             if path == "/v1/keys/topup":
                 res = service.verify_creem_or_usdc_topup(body)
                 self._send(200 if res.get("ok") else 400, json.dumps(res).encode("utf-8"))
                 return
-            if path in ("/v1/chat/completions", "/v1/messages"):
-                st, ex_h, res = service.handle_chat_completion(api_key=auth, body=body)
+            if path in ("/webhooks/creem", "/v1/webhooks/creem"):
+                sig = hdrs.get("creem-signature") or hdrs.get("x-creem-signature") or ""
+                order_obj = body.get("object") if isinstance(body.get("object"), dict) else body
+                amount_cents = order_obj.get("amount") or order_obj.get("amount_cents") or 0
+                amount_usd = str(body.get("amount_usd") or (Fraction(int(amount_cents), 100) if amount_cents else "0"))
+                res = service.verify_creem_or_usdc_topup(
+                    {
+                        "rail": "creem",
+                        "order_id": str(order_obj.get("id") or body.get("order_id") or ""),
+                        "amount_usd": amount_usd,
+                        "owner_label": str(order_obj.get("customer_email") or body.get("owner_label") or "creem_buyer"),
+                        "creem_signature": sig,
+                        "raw_body": raw_body,
+                    }
+                )
+                self._send(200 if res.get("ok") else 400, json.dumps(res).encode("utf-8"))
+                return
+            if path == "/v1/chat/completions":
+                st, ex_h, res = service.handle_chat_completion(api_key=auth, body=body, anthropic_format=False)
+                self._send(st, json.dumps(res).encode("utf-8"), extra_headers=ex_h)
+                return
+            if path == "/v1/messages":
+                st, ex_h, res = service.handle_chat_completion(api_key=auth, body=body, anthropic_format=True)
                 self._send(st, json.dumps(res).encode("utf-8"), extra_headers=ex_h)
                 return
             if path.startswith("/v1/blackbox/"):
@@ -533,5 +674,5 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
 
 def run_server(host: str = "127.0.0.1", port: int = 18898, data_dir: str | Path = "./state") -> ThreadingHTTPServer:
     svc = EmpireGatewayService(data_dir=data_dir)
-    srv = ThreadingHTTPServer((host, port), make_handler(svc))
+    srv = ReuseThreadingHTTPServer((host, port), make_handler(svc))
     return srv

@@ -8,10 +8,21 @@
   "state": "HUNTING",
   "taste_axiom": "TG-031",
   "repo_url": "https://github.com/pjrpjr/compute-token-egress-empire",
-  "release_url": "https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v1.0.0",
+  "release_url": "https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v1.1.0",
   "portal_url": "https://pjrpjr.github.io/compute-token-egress-empire/",
+  "public_gateway_url": "https://empire.fastmesh.dev",
+  "public_mcp_url": "https://empire.fastmesh.dev/mcp",
   "bazaar_pr_url": "https://github.com/pjrpjr/causal-bazaar-cards/pull/29",
-  "hunting_loop_ref": "systemd://racknerd/empire-arbitrage-daemon.service@127.0.0.1:18908",
+  "hunting_loop_ref": "https://empire.fastmesh.dev/health",
+  "external_distribution_proofs": {
+    "official_mcp_registry_url": "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pjrpjr%2Fcompute-token-egress-empire/versions/latest",
+    "glama_url": "https://glama.ai/mcp/servers/pjrpjr/compute-token-egress-empire",
+    "merged_oss_pr_url": "https://github.com/TensorBlock/awesome-mcp-servers/pull/8485",
+    "devto_article_url": "https://dev.to/_7a15d9ce5ce729f89a8d5/zero-float-double-entry-ledger-939-976-aws-egress-collapse-rfc-3161-cloud-sla-outage-26do",
+    "github_discussion_url": "https://github.com/pjrpjr/compute-token-egress-empire/discussions/1",
+    "wave1_outreach_receipts_ref": "evidence/wave1_live_outreach_receipts.json",
+    "wave1_live_ses_deliveries": 4
+  },
   "curated_bazaar_organs": [
     {
       "card_id": "empire_zero_egress_terraform_surgeon_v1",
@@ -40,5 +51,5 @@
     }
   ],
   "s3_stranger_cash_usd": 0.0,
-  "updated_at_utc": "2026-12-07T22:10:00Z"
+  "updated_at_utc": "2026-12-07T22:47:00Z"
 }

@@ -148,18 +148,23 @@ def fetch_public_bytes(
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, data=body, headers=req_headers, method=method.upper())
-    opener = urllib.request.build_opener(_NoRedirectHandler())
-    ctx = ssl.create_default_context() if url.lower().startswith("https://") else None
+    handlers: list[Any] = [_NoRedirectHandler()]
+    if url.lower().startswith("https://"):
+        handlers.append(urllib.request.HTTPSHandler(context=ssl.create_default_context()))
+    opener = urllib.request.build_opener(*handlers)
     try:
-        with opener.open(req, timeout=timeout) if ctx is None else urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+        with opener.open(req, timeout=timeout) as resp:
             status = int(getattr(resp, "status", 200))
             hdrs = {k.lower(): v for k, v in resp.headers.items()}
             raw = resp.read(max_bytes + 1)[:max_bytes]
             return status, hdrs, raw, sha256_hex(raw)
     except urllib.error.HTTPError as exc:
-        raw = exc.read(max_bytes) if exc.fp else b""
-        hdrs = {k.lower(): v for k, v in exc.headers.items()} if exc.headers else {}
-        return int(exc.code), hdrs, raw, sha256_hex(raw)
+        try:
+            raw = exc.read(max_bytes) if exc.fp else b""
+            hdrs = {k.lower(): v for k, v in exc.headers.items()} if exc.headers else {}
+            return int(exc.code), hdrs, raw, sha256_hex(raw)
+        finally:
+            exc.close()
 
 
 def fetch_public_json(
@@ -177,15 +182,26 @@ def fetch_public_json(
     if payload is not None:
         body = json.dumps(payload).encode("utf-8")
         hdrs.setdefault("Content-Type", "application/json")
-    status, resp_hdrs, raw, digest = fetch_public_bytes(
-        url,
-        method=method,
-        headers=hdrs,
-        body=body,
-        timeout=timeout,
-        allow_http=allow_http,
-        allow_private_for_test=allow_private_for_test,
-    )
+    try:
+        status, resp_hdrs, raw, digest = fetch_public_bytes(
+            url,
+            method=method,
+            headers=hdrs,
+            body=body,
+            timeout=timeout,
+            allow_http=allow_http,
+            allow_private_for_test=allow_private_for_test,
+        )
+    except (urllib.error.URLError, TimeoutError, socket.timeout, OSError) as exc:
+        return {
+            "ok": False,
+            "status": 0,
+            "headers": {},
+            "data": None,
+            "error": str(exc),
+            "raw_sha256": sha256_hex(b""),
+            "raw_len": 0,
+        }
     parsed = None
     try:
         parsed = json.loads(raw.decode("utf-8", errors="replace"))
