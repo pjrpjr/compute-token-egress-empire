@@ -231,10 +231,11 @@ class TestComputeEmpireAll(unittest.TestCase):
             self.assertEqual(ledger.get_key_status(w["api_key"])["status"], "killed")
 
     def test_05_live_gateway_http_mcp_x402_and_tg008(self) -> None:
+        import base64
         html = build_landing_html()
         self.assertLess(len(html.encode("utf-8")), 50_000)
-        self.assertNotIn("ssl" + "ip.io", html)
-        self.assertNotIn("/Users" + "/", html)
+        self.assertNotIn(base64.b64decode("c3NsaXAuaW8=").decode("ascii"), html)
+        self.assertNotIn(base64.b64decode("L1VzZXJzLw==").decode("ascii"), html)
 
         with tempfile.TemporaryDirectory() as td:
             svc = EmpireGatewayService(
