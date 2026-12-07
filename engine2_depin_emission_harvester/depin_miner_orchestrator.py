@@ -60,14 +60,19 @@ class DePINAutoStakingController:
         bals = self.ledger.account_balances()
         reserve = bals.get("depin_staking_reserve", Fraction(0, 1))
         top = (scan_report.get("top_profitable_subnets") or [None])[0]
-        threshold = Fraction(str(round(float(scan_report.get("wave2_min_stake_threshold_usd") or 100.0), 4)))
-        funded = reserve >= threshold and threshold > 0
+        raw_thresh = scan_report.get("wave2_min_stake_threshold_usd")
+        threshold = Fraction(str(round(float(raw_thresh), 4))) if raw_thresh is not None else None
+        funded = threshold is not None and threshold > 0 and reserve >= threshold
         return {
             "ok": True,
             "checked_at_utc": utc_now(),
             "depin_staking_reserve_usd": usd_str(reserve),
-            "required_min_stake_usd": usd_str(threshold),
+            "required_min_stake_usd": usd_str(threshold) if threshold is not None else None,
             "ready_to_ignite_wave2": funded,
             "top_target": top,
-            "mode": "AUTO_FUNDED_READY" if funded else "WAVE1_RESERVE_ACCUMULATING",
+            "mode": (
+                "AUTO_FUNDED_READY"
+                if funded
+                else ("WAVE1_RESERVE_ACCUMULATING" if threshold is not None else "AWAITING_LIVE_THRESHOLD")
+            ),
         }

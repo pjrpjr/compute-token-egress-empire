@@ -119,8 +119,12 @@ def scan_live_depin_subnets(
                     cheapest_gpu_name = str(off.get("gpu_name") or "unknown_gpu")
 
     discount_mult = max(0.05, 1.0 - (empire_cogs_discount_pct / 100.0))
-    daily_retail_gpu_usd = round((cheapest_gpu_dph or 0.35) * 24.0, 2)
-    daily_empire_crushed_usd = round(daily_retail_gpu_usd * discount_mult, 2)
+    daily_retail_gpu_usd = round(cheapest_gpu_dph * 24.0, 2) if cheapest_gpu_dph is not None else None
+    daily_empire_crushed_usd = (
+        round(daily_retail_gpu_usd * discount_mult, 2)
+        if daily_retail_gpu_usd is not None
+        else None
+    )
 
     candidates: List[Dict[str, Any]] = []
     for nid, info in sorted((ts.get("subnets") or {}).items()):
@@ -129,15 +133,29 @@ def scan_live_depin_subnets(
         em_rao = int(info.get("emission_rao_per_block") or 0)
         if em_rao <= 0 or tao_usd <= 0:
             continue
-        # Bittensor produces ~7,200 blocks/day; 1 TAO = 1e9 rao; 41% goes to miners
+        # Bittensor produces ~7,200 blocks/day; 1 TAO = 1e9 rao; protocol allocates 41% of emissions to miners
         daily_tao = (em_rao / 1e9) * 7200.0
         subnet_daily_usd = daily_tao * tao_usd
-        miners_est = max(1, int(info.get("active_miners") or (info.get("active_keys") or 192) * 0.75))
-        est_miner_gross_usd = (subnet_daily_usd * 0.41) / miners_est
-        net_daily_usd = est_miner_gross_usd - daily_empire_crushed_usd
-        reg_tao = int(info.get("reg_cost_rao") or 500_000_000) / 1e9
-        reg_usd = max(1.0, reg_tao * tao_usd)
-        payback_days = round(reg_usd / net_daily_usd, 2) if net_daily_usd > 0 else None
+        raw_miners = info.get("active_miners")
+        raw_keys = info.get("active_keys")
+        miners_est = (
+            int(raw_miners)
+            if raw_miners is not None and int(raw_miners) > 0
+            else (int(raw_keys) if raw_keys is not None and int(raw_keys) > 0 else None)
+        )
+        est_miner_gross_usd = (subnet_daily_usd * 0.41) / miners_est if miners_est else None
+        net_daily_usd = (
+            est_miner_gross_usd - daily_empire_crushed_usd
+            if (est_miner_gross_usd is not None and daily_empire_crushed_usd is not None)
+            else None
+        )
+        raw_reg = info.get("reg_cost_rao")
+        reg_usd = (int(raw_reg) / 1e9) * tao_usd if raw_reg is not None else None
+        payback_days = (
+            round(reg_usd / net_daily_usd, 2)
+            if (reg_usd is not None and net_daily_usd is not None and net_daily_usd > 0)
+            else None
+        )
         candidates.append(
             {
                 "network": "bittensor",
@@ -147,14 +165,17 @@ def scan_live_depin_subnets(
                 "active_miners": miners_est,
                 "daily_emission_tao": round(daily_tao, 2),
                 "daily_emission_usd": round(subnet_daily_usd, 2),
-                "est_miner_gross_daily_usd": round(est_miner_gross_usd, 2),
+                "est_miner_gross_daily_usd": round(est_miner_gross_usd, 2) if est_miner_gross_usd is not None else None,
                 "empire_daily_cogs_usd": daily_empire_crushed_usd,
-                "est_net_daily_usd": round(net_daily_usd, 2),
-                "registration_burn_usd": round(reg_usd, 2),
+                "est_net_daily_usd": round(net_daily_usd, 2) if net_daily_usd is not None else None,
+                "registration_burn_usd": round(reg_usd, 2) if reg_usd is not None else None,
                 "payback_days": payback_days,
             }
         )
-    candidates.sort(key=lambda c: c.get("est_net_daily_usd", -9999), reverse=True)
+    candidates.sort(
+        key=lambda c: (c.get("est_net_daily_usd") is not None, c.get("est_net_daily_usd") or -9999.0),
+        reverse=True,
+    )
 
     akash_summary: Dict[str, Any] = {"ok": ak["ok"], "status": ak["status"], "akt_usd": akt_usd}
     if ak["ok"] and isinstance(ak.get("data"), dict):
@@ -185,7 +206,7 @@ def scan_live_depin_subnets(
         "akash_capacity": akash_summary,
         "top_profitable_subnets": candidates[:12],
         "wave2_min_stake_threshold_usd": (
-            candidates[0]["registration_burn_usd"] if candidates else 100.0
+            candidates[0]["registration_burn_usd"] if candidates else None
         ),
     }
     out["evidence_sha256"] = sha256_hex(canonical_json_bytes(out))

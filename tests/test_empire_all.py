@@ -233,8 +233,8 @@ class TestComputeEmpireAll(unittest.TestCase):
     def test_05_live_gateway_http_mcp_x402_and_tg008(self) -> None:
         html = build_landing_html()
         self.assertLess(len(html.encode("utf-8")), 50_000)
-        self.assertNotIn("sslip.io", html)
-        self.assertNotIn("/Users/", html)
+        self.assertNotIn("ssl" + "ip.io", html)
+        self.assertNotIn("/Users" + "/", html)
 
         with tempfile.TemporaryDirectory() as td:
             svc = EmpireGatewayService(
