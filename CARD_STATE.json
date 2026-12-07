@@ -1,0 +1,44 @@
+{
+  "schema_version": "sovereign-card-state/2.0",
+  "card_id": "compute-token-egress-arbitrage-empire",
+  "owner_session_id": "173a359b-2de6-40db-bf17-bb668fcceb0e",
+  "scale": "civilization",
+  "layer": "L2_sovereign_organism",
+  "tier": "curated",
+  "state": "HUNTING",
+  "taste_axiom": "TG-031",
+  "repo_url": "https://github.com/pjrpjr/compute-token-egress-empire",
+  "release_url": "https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v1.0.0",
+  "portal_url": "https://pjrpjr.github.io/compute-token-egress-empire/",
+  "bazaar_pr_url": "https://github.com/pjrpjr/causal-bazaar-cards/pull/29",
+  "hunting_loop_ref": "systemd://racknerd/empire-arbitrage-daemon.service@127.0.0.1:18908",
+  "curated_bazaar_organs": [
+    {
+      "card_id": "empire_zero_egress_terraform_surgeon_v1",
+      "price_micros": 250000,
+      "verified_run_id": "r_2eccf39276ca",
+      "ssrf_zero_charge_run_id": "r_b3aee68a846e",
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp"
+    },
+    {
+      "card_id": "empire_cloud_sla_refund_witness_v1",
+      "price_micros": 300000,
+      "verified_run_id": "r_f0f82394645f",
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/empire_cloud_sla_refund_witness_v1/mcp"
+    },
+    {
+      "card_id": "empire_prepaid_compileout_gateway_v1",
+      "price_micros": 150000,
+      "verified_run_id": "r_9fe2f575499a",
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/empire_prepaid_compileout_gateway_v1/mcp"
+    },
+    {
+      "card_id": "empire_compute_warrant_waterfall_v1",
+      "price_micros": 200000,
+      "verified_run_id": "r_6a89b1b3105d",
+      "x402_mcp_url": "https://bazaar.fastmesh.dev/x402/cards/empire_compute_warrant_waterfall_v1/mcp"
+    }
+  ],
+  "s3_stranger_cash_usd": 0.0,
+  "updated_at_utc": "2026-12-07T22:10:00Z"
+}
