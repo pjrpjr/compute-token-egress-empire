@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.sqlite3*
+.empire_ledger_hmac.key
+state/
+evidence/
+*.secret
+*.pem
+.DS_Store

@@ -1,0 +1,160 @@
+{
+  "schema_version": "ambition-contract/1.0",
+  "card_id": "compute-token-egress-arbitrage-empire",
+  "frozen_from_grill_utc": "2026-12-07T21:42:00Z",
+  "taste_axiom": "TG-031",
+  "pillars": [
+    {
+      "pillar_id": "P0_COST_CRUSHER_LEDGER_AND_ZERO_EGRESS_SOLVER",
+      "promised_morphology": "Pure-stdlib exact-Fraction double-entry SQLite WAL ledger + global semantic cache + V4-01 compile-out DFA surrogate + V5-083 AWS/GCP-to-R2/Bandwidth-Alliance zero-egress optimizer + F03 multi-cloud/negative-power scheduler",
+      "required_artifact_globs": [
+        "core_cost_crusher/exact_ledger.py",
+        "core_cost_crusher/cost_collapse_engine.py"
+      ],
+      "required_symbols_or_patterns": [
+        "class ExactEmpireLedger",
+        "def verify_conservation",
+        "class GlobalSemanticCache",
+        "class CompileOutDFACompiler",
+        "class ZeroEgressHypergraphSolver",
+        "class FleetArbitrageRouter"
+      ],
+      "forbidden_toy_substitutions": [
+        "float arithmetic in financial balances",
+        "hardcoded mock savings percentages without retail rate tables"
+      ],
+      "live_prey_source": "Live OpenRouter/Vast/RunPod/Shadeform pricing feeds, AWS/GCP/R2 public egress tariffs, and EU negative-electricity grid feeds",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    },
+    {
+      "pillar_id": "P1_PREPAID_BLACKHOLE_DUAL_TRACK_GATEWAY",
+      "promised_morphology": "Live OpenAI/Anthropic-compatible prepaid 50%-off transparent SLA smart-routed API + 95%-98% margin fixed-outcome blackbox packs + Streamable HTTP /mcp + HTTP 402 x402 + Creem Live top-up portal",
+      "required_artifact_globs": [
+        "engine1_prepaid_blackhole_gateway/prepaid_gateway_server.py"
+      ],
+      "required_symbols_or_patterns": [
+        "ThreadingHTTPServer",
+        "/v1/chat/completions",
+        "/v1/blackbox/",
+        "PAYMENT-REQUIRED",
+        "creem"
+      ],
+      "forbidden_toy_substitutions": [
+        "static $0.10 advice-only response without live completion/blackbox execution",
+        "unauthenticated balance deduction"
+      ],
+      "live_prey_source": "Live Creem Live fiat checkout tiers + Base Mainnet USDC x402 verification + upstream live LLM endpoints (OpenRouter/DeepSeek/Fireworks/Together)",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    },
+    {
+      "pillar_id": "P2_DEPIN_EMISSION_HARVESTER_AND_MINER",
+      "promised_morphology": "Live Bittensor(TAO)/DePIN subnet ROI scanner + cost-crushed miner container orchestrator + Wave-2 auto-staking trigger funded from Wave-1 settled profits",
+      "required_artifact_globs": [
+        "engine2_depin_emission_harvester/depin_subnet_scanner.py",
+        "engine2_depin_emission_harvester/depin_miner_orchestrator.py"
+      ],
+      "required_symbols_or_patterns": [
+        "def scan_live_depin_subnets",
+        "class DePINAutoStakingController",
+        "def generate_miner_bundle"
+      ],
+      "forbidden_toy_substitutions": [
+        "hardcoded static APY/emission numbers without live API/RPC fetch",
+        "audit_builtin_ fake subnet table"
+      ],
+      "live_prey_source": "Live Bittensor/Subtensor/TaoStats public subnet & TAO/USD pricing feeds + Akash network stats + Vast/RunPod spot GPU prices",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    },
+    {
+      "pillar_id": "P3_OUTAGE_TTC_SHORT_ALPHA_RADAR",
+      "promised_morphology": "24x7 US-direct multi-provider LLM & cloud status probe + S2-14 public TTC amplification ratio auditor feeding private is_public=0 alpha to veritas_predator (231e3ef1) & outage windows to Engine 5",
+      "required_artifact_globs": [
+        "engine3_outage_ttc_short_alpha/outage_ttc_radar.py"
+      ],
+      "required_symbols_or_patterns": [
+        "def run_outage_ttc_sweep",
+        "compute_outage_ttc_alpha.jsonl",
+        "def measure_ttc_amplification"
+      ],
+      "forbidden_toy_substitutions": [
+        "static offline status mocks",
+        "DoS/rate-limit-bypass traffic"
+      ],
+      "live_prey_source": "Live official OpenAI/Anthropic/Google/DeepSeek/Groq/Together/Fireworks/OpenRouter endpoints + AWS/GCP/Azure/Cloudflare status APIs -> veritas_predator alpha stream",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    },
+    {
+      "pillar_id": "P4_CREDIT_COOP_AND_COMPUTE_WARRANT_BANK",
+      "promised_morphology": "Expiring cloud-credit co-op blind execution pod protocol (S2-10 canary-verified, zero master credentials) + S2-15 Compute-for-Warrant 20%-35% exact-Fraction waterfall & vulture endpoint lien engine",
+      "required_artifact_globs": [
+        "engine4_credit_coop_warrant_bank/credit_coop_originator.py",
+        "engine4_credit_coop_warrant_bank/compute_warrant_bank.py"
+      ],
+      "required_symbols_or_patterns": [
+        "class BlindCoopPodScheduler",
+        "def verify_canary_integrity",
+        "class ComputeWarrantBank",
+        "vulture_endpoint_lien"
+      ],
+      "forbidden_toy_substitutions": [
+        "withdrawable cash loans instead of metered in-kind compute credits",
+        "raw API key collection or cash resale"
+      ],
+      "live_prey_source": "Live SEC Form D / YC / GitHub funded-startup credit-cohort discovery + cash-mouth exact-Fraction 10000-bps waterfall contracts",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    },
+    {
+      "pillar_id": "P5_WHALE_EGRESS_AND_SLA_CONTINGENCY_HUNTER",
+      "promised_morphology": "Live public DNS/CNAME/HTTPS S3/CloudFront/GCS egress whale scanner + RFC-3161/Ed25519 sealed AWS/GCP SLA outage refund claim dossier builder + R2 zero-egress migration pack + verified CTO/CFO 35%-50% contingency closer",
+      "required_artifact_globs": [
+        "engine5_egress_sla_whale_hunter/whale_egress_scanner.py",
+        "engine5_egress_sla_whale_hunter/sla_refund_claim_builder.py",
+        "engine5_egress_sla_whale_hunter/whale_contingency_closer.py"
+      ],
+      "required_symbols_or_patterns": [
+        "def scan_whale_domains",
+        "def build_sla_refund_claim",
+        "def prepare_whale_contingency_packet"
+      ],
+      "forbidden_toy_substitutions": [
+        "audit_builtin_ hardcoded fake companies",
+        "tsa_receipt: null shells"
+      ],
+      "live_prey_source": "Live DNS/HTTPS header fingerprints across high-traffic AI/video/data domains + live AWS/GCP status outage windows + RFC-3161 TSA + bazaar_people_outcome_v1 / cash-mouth",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    },
+    {
+      "pillar_id": "P6_24X7_RACKNERD_DAEMON_AND_BAZAAR_ORGANS",
+      "promised_morphology": "Live 24x7 RackNerd systemd hunting daemon + 4 live non-$0 Bazaar organs in pjrpjr/causal-bazaar-cards + public MIT GitHub repo pjrpjr/compute-token-egress-empire + TG-008 portal",
+      "required_artifact_globs": [
+        "runtime/empire_hunting_daemon.py",
+        "docs/index.html"
+      ],
+      "required_symbols_or_patterns": [
+        "ThreadingHTTPServer",
+        "def run_hunt_cycle",
+        "bazaar.fastmesh.dev"
+      ],
+      "forbidden_toy_substitutions": [
+        "127.0.0.1/health-only loop with no live external prey sweeps",
+        "$0 curated Bazaar cards"
+      ],
+      "live_prey_source": "Live RackNerd 24x7 sweeps across public DNS whales, cloud/LLM status endpoints, DePIN subnets, and paid Bazaar x402 calls",
+      "status": "UNBUILT",
+      "gate_id": "",
+      "evidence_ref": ""
+    }
+  ]
+}

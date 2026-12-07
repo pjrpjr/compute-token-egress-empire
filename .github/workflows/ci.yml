@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run full unit and conservation suite
+        run: python3 -m unittest discover -s tests -v
+      - name: TG-008 portal and zero-leak sanity guard
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          html = Path("docs/index.html").read_text(encoding="utf-8")
+          assert len(html.encode("utf-8")) < 50000
+          for bad in ("sslip.io", "/Users/", "sk2_", "ghp_", "dtn_", "e2b_"):
+              for p in Path(".").rglob("*"):
+                  if p.is_file() and ".git" not in p.parts:
+                      if bad in p.read_text(encoding="utf-8", errors="ignore"):
+                          raise SystemExit(f"Forbidden token {bad} in {p}")
+          print("TG-008 & zero-leak CI guard PASSED")
+          PY
