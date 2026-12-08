@@ -1,0 +1,36 @@
+name: "Cloud Egress & R2 2027 FinOps Guard"
+description: "Analyze Terraform/Infracost JSON for AWS/GCP egress taxes and Cloudflare R2 2027 (+23.3%) storage hikes with exact-Fraction savings."
+branding:
+  icon: "dollar-sign"
+  color: "green"
+inputs:
+  infracost-json:
+    description: "Path to infracost breakdown JSON file (optional; falls back to egress-gb / storage-gb)"
+    required: false
+    default: ""
+  egress-gb:
+    description: "Fallback monthly egress GB"
+    required: false
+    default: "50000"
+  storage-gb:
+    description: "Fallback stored data GB"
+    required: false
+    default: "100000"
+  partner-ref:
+    description: "Optional Empire Channel Partner ID (emp_part_*) for 15%-20% attribution"
+    required: false
+    default: ""
+runs:
+  using: "composite"
+  steps:
+    - name: Run Zero-Dependency Egress & R2 2027 FinOps Guard
+      shell: bash
+      run: |
+        ARGS=(--egress-gb "${{ inputs.egress-gb }}" --storage-gb "${{ inputs.storage-gb }}" --markdown)
+        if [ -n "${{ inputs.infracost-json }}" ] && [ -f "${{ inputs.infracost-json }}" ]; then
+          ARGS+=(--input "${{ inputs.infracost-json }}")
+        fi
+        if [ -n "${{ inputs.partner-ref }}" ]; then
+          ARGS+=(--partner-ref "${{ inputs.partner-ref }}")
+        fi
+        python3 "${{ github.action_path }}/../infracost_egress_guard.py" "${ARGS[@]}" | tee -a "$GITHUB_STEP_SUMMARY"

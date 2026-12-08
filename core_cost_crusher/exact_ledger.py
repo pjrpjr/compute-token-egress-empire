@@ -25,6 +25,8 @@ ACCOUNTS = (
     "warrant_royalty_income",
     "whale_contingency_receivables",
     "coop_pod_credits",
+    "partner_commission_payable",
+    "managed_egress_prepaid_reserve",
 )
 
 
@@ -178,6 +180,52 @@ class ExactEmpireLedger:
                     status TEXT NOT NULL DEFAULT 'signed',
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS channel_partners (
+                    partner_id TEXT PRIMARY KEY,
+                    partner_name TEXT NOT NULL,
+                    company_name TEXT NOT NULL,
+                    partner_domain TEXT NOT NULL,
+                    contact_email TEXT NOT NULL,
+                    partner_type TEXT NOT NULL,
+                    rev_share_bps INTEGER NOT NULL DEFAULT 1500,
+                    payout_rail TEXT NOT NULL DEFAULT 'base_usdc',
+                    payout_address TEXT NOT NULL DEFAULT '',
+                    managed_client_count INTEGER NOT NULL DEFAULT 1,
+                    agreement_sha256 TEXT NOT NULL,
+                    signature_hmac TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'signed_active',
+                    referred_deals_count INTEGER NOT NULL DEFAULT 0,
+                    referred_volume_num INTEGER NOT NULL DEFAULT 0,
+                    referred_volume_den INTEGER NOT NULL DEFAULT 1,
+                    commission_accrued_num INTEGER NOT NULL DEFAULT 0,
+                    commission_accrued_den INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS managed_egress_contracts (
+                    contract_id TEXT PRIMARY KEY,
+                    domain TEXT NOT NULL,
+                    company_name TEXT NOT NULL,
+                    contact_name TEXT NOT NULL,
+                    contact_email TEXT NOT NULL,
+                    tier_id TEXT NOT NULL,
+                    billing_cycle TEXT NOT NULL,
+                    monthly_egress_gb INTEGER NOT NULL,
+                    storage_gb INTEGER NOT NULL,
+                    committed_usd_num INTEGER NOT NULL,
+                    committed_usd_den INTEGER NOT NULL,
+                    hard_spend_cap_usd INTEGER NOT NULL,
+                    partner_id TEXT NOT NULL DEFAULT '',
+                    partner_rev_share_bps INTEGER NOT NULL DEFAULT 0,
+                    payment_rail TEXT NOT NULL DEFAULT 'base_usdc_x402',
+                    tx_hash TEXT NOT NULL DEFAULT '',
+                    agreement_sha256 TEXT NOT NULL,
+                    signature_hmac TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'signed_pending_settlement',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_egress_partner ON managed_egress_contracts(partner_id);
                 """
             )
             conn.commit()
@@ -597,6 +645,294 @@ class ExactEmpireLedger:
                 ((engagement_id or "").strip(),),
             ).fetchone()
         return dict(row) if row else None
+
+    def register_channel_partner(
+        self,
+        *,
+        partner_name: str,
+        company_name: str,
+        partner_domain: str,
+        contact_email: str,
+        partner_type: str = "aws_msp",
+        rev_share_bps: int = 1500,
+        payout_rail: str = "base_usdc",
+        payout_address: str = "",
+        managed_client_count: int = 10,
+    ) -> dict[str, Any]:
+        """Persist a SHA-256 + HMAC signed 1-to-1,000 channel partner lifetime revenue-share agreement."""
+        slug_raw = "".join(ch for ch in (company_name or partner_domain or "partner").lower() if ch.isalnum())[:12] or "partner"
+        partner_id = f"emp_part_{slug_raw}_{secrets.token_hex(4)}"
+        now = utc_now()
+        agreement_doc = {
+            "agreement_type": "option1_channel_partner_lifetime_rev_share",
+            "partner_id": partner_id,
+            "partner_name": partner_name,
+            "company_name": company_name,
+            "partner_domain": partner_domain,
+            "contact_email": contact_email,
+            "partner_type": partner_type,
+            "rev_share_bps": int(rev_share_bps),
+            "payout_rail": payout_rail,
+            "payout_address": payout_address,
+            "managed_client_count": int(managed_client_count),
+            "covered_products": [
+                "managed_zero_egress_tollbooth_30pct_aws",
+                "contingency_egress_migration_and_sla_recovery",
+                "prepaid_50pct_off_llm_gateway",
+                "compute_warrant_and_blind_pod_coop",
+            ],
+            "signed_at_utc": now,
+        }
+        agreement_sha = hashlib.sha256(canonical_json_bytes(agreement_doc)).hexdigest()
+        sig_hmac = hmac.new(self._hmac_key, agreement_sha.encode("ascii"), hashlib.sha256).hexdigest()
+        with closing(self._connect()) as conn:
+            conn.execute(
+                """
+                INSERT INTO channel_partners(
+                    partner_id, partner_name, company_name, partner_domain, contact_email,
+                    partner_type, rev_share_bps, payout_rail, payout_address, managed_client_count,
+                    agreement_sha256, signature_hmac, status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'signed_active', ?, ?)
+                """,
+                (
+                    partner_id,
+                    partner_name,
+                    company_name,
+                    partner_domain,
+                    contact_email,
+                    partner_type,
+                    int(rev_share_bps),
+                    payout_rail,
+                    payout_address,
+                    int(managed_client_count),
+                    agreement_sha,
+                    sig_hmac,
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+        return {
+            "ok": True,
+            "partner_id": partner_id,
+            "partner_name": partner_name,
+            "company_name": company_name,
+            "partner_domain": partner_domain,
+            "partner_type": partner_type,
+            "rev_share_bps": int(rev_share_bps),
+            "rev_share_pct": round(int(rev_share_bps) / 100.0, 2),
+            "payout_rail": payout_rail,
+            "managed_client_count": int(managed_client_count),
+            "agreement_sha256": agreement_sha,
+            "signature_hmac": sig_hmac,
+            "status": "signed_active",
+            "signed_at_utc": now,
+        }
+
+    def get_channel_partner(self, partner_id: str) -> Optional[dict[str, Any]]:
+        pid = (partner_id or "").strip()
+        if not pid:
+            return None
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM channel_partners WHERE partner_id = ?", (pid,)).fetchone()
+        if not row:
+            return None
+        vol = Fraction(int(row["referred_volume_num"]), int(row["referred_volume_den"]))
+        comm = Fraction(int(row["commission_accrued_num"]), int(row["commission_accrued_den"]))
+        return {
+            "partner_id": row["partner_id"],
+            "partner_name": row["partner_name"],
+            "company_name": row["company_name"],
+            "partner_domain": row["partner_domain"],
+            "partner_type": row["partner_type"],
+            "rev_share_bps": int(row["rev_share_bps"]),
+            "rev_share_pct": round(int(row["rev_share_bps"]) / 100.0, 2),
+            "payout_rail": row["payout_rail"],
+            "managed_client_count": int(row["managed_client_count"]),
+            "referred_deals_count": int(row["referred_deals_count"]),
+            "referred_volume_usd": usd_str(vol),
+            "commission_accrued_usd": usd_str(comm),
+            "agreement_sha256": row["agreement_sha256"],
+            "status": row["status"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+        }
+
+    def record_managed_egress_contract(
+        self,
+        *,
+        domain: str,
+        company_name: str,
+        contact_name: str,
+        contact_email: str,
+        tier_id: str,
+        billing_cycle: str,
+        monthly_egress_gb: int,
+        storage_gb: int,
+        committed_usd: Fraction,
+        hard_spend_cap_usd: int,
+        partner_id: str = "",
+        payment_rail: str = "base_usdc_x402",
+        tx_hash: str = "",
+    ) -> dict[str, Any]:
+        """Persist signed 30%-of-AWS managed zero-egress package or spend-capped commitment with optional partner attribution."""
+        contract_id = "egm_" + secrets.token_hex(8)
+        now = utc_now()
+        clean_pid = (partner_id or "").strip()
+        partner_bps = 0
+        if clean_pid:
+            p_info = self.get_channel_partner(clean_pid)
+            if p_info and p_info.get("status") == "signed_active":
+                partner_bps = int(p_info["rev_share_bps"])
+            else:
+                clean_pid = ""
+        est_partner_comm = (
+            committed_usd * Fraction(partner_bps, 10000) if partner_bps > 0 and committed_usd > 0 else Fraction(0, 1)
+        )
+        agreement_doc = {
+            "agreement_type": "managed_zero_egress_tollbooth_30pct_aws",
+            "contract_id": contract_id,
+            "domain": domain,
+            "company_name": company_name,
+            "contact_name": contact_name,
+            "contact_email": contact_email,
+            "tier_id": tier_id,
+            "billing_cycle": billing_cycle,
+            "monthly_egress_gb": int(monthly_egress_gb),
+            "storage_gb": int(storage_gb),
+            "committed_usd": usd_str(committed_usd),
+            "hard_spend_cap_usd": int(hard_spend_cap_usd),
+            "partner_id": clean_pid,
+            "partner_rev_share_bps": partner_bps,
+            "payment_rail": payment_rail,
+            "signed_at_utc": now,
+        }
+        agreement_sha = hashlib.sha256(canonical_json_bytes(agreement_doc)).hexdigest()
+        sig_hmac = hmac.new(self._hmac_key, agreement_sha.encode("ascii"), hashlib.sha256).hexdigest()
+        status = "settled_active" if tx_hash else "signed_pending_settlement"
+        with closing(self._connect()) as conn:
+            conn.execute(
+                """
+                INSERT INTO managed_egress_contracts(
+                    contract_id, domain, company_name, contact_name, contact_email,
+                    tier_id, billing_cycle, monthly_egress_gb, storage_gb,
+                    committed_usd_num, committed_usd_den, hard_spend_cap_usd,
+                    partner_id, partner_rev_share_bps, payment_rail, tx_hash,
+                    agreement_sha256, signature_hmac, status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    contract_id,
+                    domain,
+                    company_name,
+                    contact_name,
+                    contact_email,
+                    tier_id,
+                    billing_cycle,
+                    int(monthly_egress_gb),
+                    int(storage_gb),
+                    int(committed_usd.numerator),
+                    int(committed_usd.denominator),
+                    int(hard_spend_cap_usd),
+                    clean_pid,
+                    partner_bps,
+                    payment_rail,
+                    tx_hash,
+                    agreement_sha,
+                    sig_hmac,
+                    status,
+                    now,
+                    now,
+                ),
+            )
+            if clean_pid:
+                conn.execute(
+                    "UPDATE channel_partners SET referred_deals_count = referred_deals_count + 1, updated_at = ? WHERE partner_id = ?",
+                    (now, clean_pid),
+                )
+            conn.commit()
+        return {
+            "ok": True,
+            "contract_id": contract_id,
+            "domain": domain,
+            "company_name": company_name,
+            "tier_id": tier_id,
+            "billing_cycle": billing_cycle,
+            "monthly_egress_gb": int(monthly_egress_gb),
+            "storage_gb": int(storage_gb),
+            "committed_usd": usd_str(committed_usd),
+            "hard_spend_cap_usd": int(hard_spend_cap_usd),
+            "partner_id": clean_pid or None,
+            "partner_rev_share_bps": partner_bps,
+            "estimated_partner_commission_usd": usd_str(est_partner_comm),
+            "payment_rail": payment_rail,
+            "agreement_sha256": agreement_sha,
+            "signature_hmac": sig_hmac,
+            "status": status,
+            "signed_at_utc": now,
+        }
+
+    def accrue_partner_commission(
+        self, *, partner_id: str, gross_settled_usd: Fraction, tx_ref: str
+    ) -> dict[str, Any]:
+        """Book exact-Fraction partner commission when a referred client settles cash (zero float drift)."""
+        pid = (partner_id or "").strip()
+        if not pid or gross_settled_usd <= 0:
+            return {"ok": False, "error": "invalid_partner_or_amount"}
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM channel_partners WHERE partner_id = ?", (pid,)).fetchone()
+            if not row or row["status"] != "signed_active":
+                return {"ok": False, "error": "unknown_or_inactive_partner"}
+            bps = int(row["rev_share_bps"])
+            comm = gross_settled_usd * Fraction(bps, 10000)
+            new_vol = Fraction(int(row["referred_volume_num"]), int(row["referred_volume_den"])) + gross_settled_usd
+            new_comm = Fraction(int(row["commission_accrued_num"]), int(row["commission_accrued_den"])) + comm
+            now = utc_now()
+            conn.execute(
+                """
+                UPDATE channel_partners
+                SET referred_volume_num = ?, referred_volume_den = ?,
+                    commission_accrued_num = ?, commission_accrued_den = ?,
+                    updated_at = ?
+                WHERE partner_id = ?
+                """,
+                (
+                    int(new_vol.numerator),
+                    int(new_vol.denominator),
+                    int(new_comm.numerator),
+                    int(new_comm.denominator),
+                    now,
+                    pid,
+                ),
+            )
+            conn.commit()
+        tx = self.post_balanced(
+            tx_id=f"partner_comm:{pid}:{hashlib.sha256(tx_ref.encode('utf-8')).hexdigest()[:12]}",
+            kind="partner_commission_accrual",
+            debits={"gross_profit_vault": comm},
+            credits={"partner_commission_payable": comm},
+            memo=f"partner={pid} bps={bps} ref={tx_ref}",
+            metadata={"partner_id": pid, "gross_settled_usd": usd_str(gross_settled_usd), "bps": bps},
+        )
+        return {
+            "ok": True,
+            "partner_id": pid,
+            "rev_share_bps": bps,
+            "commission_usd": usd_str(comm),
+            "total_commission_accrued_usd": usd_str(new_comm),
+            "ledger_tx_id": tx["tx_id"],
+        }
+
+    def channel_telemetry_counts(self) -> dict[str, int]:
+        with closing(self._connect()) as conn:
+            p_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM channel_partners").fetchone()["c"])
+            e_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM managed_egress_contracts").fetchone()["c"])
+            c_cnt = int(conn.execute("SELECT COUNT(*) AS c FROM contingency_engagements").fetchone()["c"])
+        return {
+            "channel_partners_signed": p_cnt,
+            "managed_egress_contracts": e_cnt,
+            "contingency_engagements": c_cnt,
+        }
 
     def get_key_status(self, api_key: str) -> Optional[dict[str, Any]]:
         key_hash = hashlib.sha256((api_key or "").strip().encode("ascii")).hexdigest()

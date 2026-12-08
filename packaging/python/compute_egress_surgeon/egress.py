@@ -32,12 +32,28 @@ CLOUD_EGRESS_RATE_CARDS: Dict[str, Dict[str, Any]] = {
         "source_url": "https://azure.microsoft.com/en-us/pricing/details/storage/blobs/",
     },
     "cloudflare_r2": {
-        "provider": "Cloudflare R2 (Zero Egress)",
+        "provider": "Cloudflare R2 (2026 Legacy Rate — Ends Jan/Mar 2027)",
         "internet_egress_usd_per_gb": Fraction(0, 1),
         "cross_az_usd_per_gb": Fraction(0, 1),
         "nat_gateway_usd_per_gb": Fraction(0, 1),
         "storage_usd_per_gb_mo": Fraction(15, 1000),  # $0.015/GB-mo
         "source_url": "https://developers.cloudflare.com/r2/pricing/",
+    },
+    "cloudflare_r2_2027": {
+        "provider": "Cloudflare R2 (2027 Updated Rate — +23.3% Storage Hike)",
+        "internet_egress_usd_per_gb": Fraction(0, 1),
+        "cross_az_usd_per_gb": Fraction(0, 1),
+        "nat_gateway_usd_per_gb": Fraction(0, 1),
+        "storage_usd_per_gb_mo": Fraction(37, 2000),  # $0.0185/GB-mo (Dec 8, 2026 update)
+        "source_url": "https://developers.cloudflare.com/changelog/post/2026-12-08-r2-pricing-update/",
+    },
+    "empire_managed_egress_30pct": {
+        "provider": "Empire Managed Zero-Egress Tollbooth (30% of AWS Rate + Hard Spend Cap)",
+        "internet_egress_usd_per_gb": Fraction(27, 1000),  # $0.027/GB PAYG (70% off AWS)
+        "cross_az_usd_per_gb": Fraction(0, 1),
+        "nat_gateway_usd_per_gb": Fraction(0, 1),
+        "storage_usd_per_gb_mo": Fraction(6, 1000),
+        "source_url": "https://empire.fastmesh.dev/egress",
     },
     "backblaze_b2_bw_alliance": {
         "provider": "Backblaze B2 via Bandwidth Alliance (Zero Egress to CF/Vultr)",
@@ -58,7 +74,13 @@ CLOUD_EGRESS_RATE_CARDS: Dict[str, Dict[str, Any]] = {
     },
 }
 
-ZERO_EGRESS_TARGETS = ("cloudflare_r2", "backblaze_b2_bw_alliance", "oci_object_free_tier")
+ZERO_EGRESS_TARGETS = (
+    "cloudflare_r2_2027",
+    "cloudflare_r2",
+    "backblaze_b2_bw_alliance",
+    "empire_managed_egress_30pct",
+    "oci_object_free_tier",
+)
 
 
 def _clean_bucket_name(raw: str) -> str:
@@ -105,7 +127,7 @@ def analyze_egress_migration(
     collapse_pct = float(monthly_savings / incumbent_total * 100) if incumbent_total > 0 else 0.0
 
     clean_bucket = _clean_bucket_name(bucket_or_domain)
-    if target_rail == "cloudflare_r2":
+    if target_rail in ("cloudflare_r2", "cloudflare_r2_2027"):
         storage_resource = (
             f'resource "cloudflare_r2_bucket" "empire_zero_egress" {{\n'
             f'  account_id = var.cloudflare_account_id\n'

@@ -35,8 +35,11 @@ class TestComputeEgressSurgeon(unittest.TestCase):
     def test_compare_rails_ranks_b2_and_r2(self) -> None:
         cmp_res = compare_target_rails(source_cloud="gcp_gcs", monthly_egress_gb=100_000, storage_gb=20_000)
         self.assertTrue(cmp_res["ok"])
-        self.assertEqual(len(cmp_res["comparisons"]), 3)
+        self.assertEqual(len(cmp_res["comparisons"]), 5)
         self.assertEqual(cmp_res["best_target"], "backblaze_b2_bw_alliance")
+        keys = {c["target_key"] for c in cmp_res["comparisons"]}
+        self.assertIn("cloudflare_r2_2027", keys)
+        self.assertIn("empire_managed_egress_30pct", keys)
 
     def test_sla_tiers_exact_math(self) -> None:
         res_10 = verify_sla_credit(

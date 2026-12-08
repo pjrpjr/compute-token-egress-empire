@@ -23,7 +23,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_eg = sub.add_parser("egress", help="Compute exact-Fraction zero-egress savings and emit Terraform HCL")
     p_eg.add_argument("--source", default="aws_s3_cloudfront", choices=["aws_s3_cloudfront", "gcp_gcs", "azure_blob"])
-    p_eg.add_argument("--target", default="cloudflare_r2", choices=["cloudflare_r2", "backblaze_b2_bw_alliance", "oci_object_free_tier"])
+    p_eg.add_argument(
+        "--target",
+        default="cloudflare_r2_2027",
+        choices=["cloudflare_r2_2027", "cloudflare_r2", "backblaze_b2_bw_alliance", "empire_managed_egress_30pct", "oci_object_free_tier"],
+    )
     p_eg.add_argument("--egress-gb", type=int, default=50_000)
     p_eg.add_argument("--cross-az-gb", type=int, default=20_000)
     p_eg.add_argument("--nat-gb", type=int, default=15_000)

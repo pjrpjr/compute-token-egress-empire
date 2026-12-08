@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "compute-egress-surgeon"
-version = "1.0.0"
+version = "2.1.0"
 description = "Zero-dependency CLI & MCP server for AWS/GCP/Azure -> Cloudflare R2 zero-egress Terraform patches, RFC-3161 SLA credit claims, and live Causal Bazaar x402 MCP endpoints."
 readme = "README.md"
 license = {text = "MIT"}

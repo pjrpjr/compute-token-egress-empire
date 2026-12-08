@@ -41,12 +41,28 @@ CLOUD_EGRESS_RATE_CARDS: Dict[str, Dict[str, Any]] = {
         "source_url": "https://azure.microsoft.com/en-us/pricing/details/storage/blobs/",
     },
     "cloudflare_r2": {
-        "provider": "Cloudflare R2 (Zero Egress)",
+        "provider": "Cloudflare R2 (2026 Legacy Rate — Ends Jan/Mar 2027)",
         "internet_egress_usd_per_gb": Fraction(0, 1),  # $0.00/GB
         "cross_az_usd_per_gb": Fraction(0, 1),
         "nat_gateway_usd_per_gb": Fraction(0, 1),
         "storage_usd_per_gb_mo": Fraction(15, 1000),  # $0.015/GB-mo
         "source_url": "https://developers.cloudflare.com/r2/pricing/",
+    },
+    "cloudflare_r2_2027": {
+        "provider": "Cloudflare R2 (2027 Updated Rate — +23.3% Storage Hike)",
+        "internet_egress_usd_per_gb": Fraction(0, 1),  # $0.00/GB (stays free)
+        "cross_az_usd_per_gb": Fraction(0, 1),
+        "nat_gateway_usd_per_gb": Fraction(0, 1),
+        "storage_usd_per_gb_mo": Fraction(37, 2000),  # $0.0185/GB-mo effective Jan 1 / Mar 15, 2027
+        "source_url": "https://developers.cloudflare.com/changelog/post/2026-12-08-r2-pricing-update/",
+    },
+    "empire_managed_egress_30pct": {
+        "provider": "Empire Managed Zero-Egress Tollbooth (30% of AWS Rate + Hard Spend Cap)",
+        "internet_egress_usd_per_gb": Fraction(27, 1000),  # $0.027/GB = exact 30% of AWS $0.09/GB
+        "cross_az_usd_per_gb": Fraction(0, 1),
+        "nat_gateway_usd_per_gb": Fraction(0, 1),
+        "storage_usd_per_gb_mo": Fraction(6, 1000),  # $0.006/GB-mo B2 Bandwidth Alliance cold tier
+        "source_url": "https://empire.fastmesh.dev/egress",
     },
     "backblaze_b2_bw_alliance": {
         "provider": "Backblaze B2 via Bandwidth Alliance (Zero Egress to CF/Vultr)",
@@ -451,6 +467,131 @@ class ZeroEgressHypergraphSolver:
                 "envoy_route_config": envoy_upstream,
             },
             "rate_sources": [src["source_url"], dst["source_url"]],
+        }
+
+    def compare_r2_2027_and_managed(
+        self,
+        *,
+        source_cloud: str = "aws_s3_cloudfront",
+        monthly_egress_gb: int = 50_000,
+        storage_gb: int = 25_000,
+        monthly_cross_az_gb: int = 0,
+        monthly_nat_gb: int = 0,
+        bucket_or_domain: str = "assets.example.com",
+    ) -> dict[str, Any]:
+        """Compare AWS/GCP/Azure vs R2 2026 vs R2 2027 (+23.3% hike) vs B2 Alliance vs Empire 30%-of-AWS Managed Tollbooth."""
+        if source_cloud not in CLOUD_EGRESS_RATE_CARDS:
+            raise ValueError(f"Unsupported source_cloud: {source_cloud}")
+        if monthly_egress_gb <= 0 or storage_gb < 0:
+            raise ValueError("monthly_egress_gb must be > 0 and storage_gb >= 0")
+
+        src = CLOUD_EGRESS_RATE_CARDS[source_cloud]
+        eg = Fraction(monthly_egress_gb, 1)
+        st = Fraction(storage_gb, 1)
+        az = Fraction(max(0, int(monthly_cross_az_gb)), 1)
+        nat = Fraction(max(0, int(monthly_nat_gb)), 1)
+
+        incumbent_egress = eg * src["internet_egress_usd_per_gb"]
+        incumbent_total = (
+            incumbent_egress
+            + az * src["cross_az_usd_per_gb"]
+            + nat * src["nat_gateway_usd_per_gb"]
+            + st * src["storage_usd_per_gb_mo"]
+        )
+        r2_2026_total = st * CLOUD_EGRESS_RATE_CARDS["cloudflare_r2"]["storage_usd_per_gb_mo"]
+        r2_2027_total = st * CLOUD_EGRESS_RATE_CARDS["cloudflare_r2_2027"]["storage_usd_per_gb_mo"]
+        r2_2027_hike_monthly = r2_2027_total - r2_2026_total
+        b2_total = st * CLOUD_EGRESS_RATE_CARDS["backblaze_b2_bw_alliance"]["storage_usd_per_gb_mo"]
+        b2_vs_r2_2027_annual_savings = (r2_2027_total - b2_total) * 12
+
+        # Empire Managed Zero-Egress Tollbooth: exact 30% of AWS ($0.027/GB) PAYG, 25% of AWS ($0.0225/GB) on annual prepay
+        managed_30pct_monthly = eg * Fraction(27, 1000)
+        managed_annual_prepay_total = eg * Fraction(225, 10000) * 12  # $0.0225/GB (75% off AWS, 16.7% annual prepay discount)
+        managed_annual_savings_vs_incumbent = (incumbent_total * 12) - managed_annual_prepay_total
+        proxy_self_serve_monthly = eg * Fraction(15, 1000)  # $0.015/GB self-serve edge proxy (83.3% off AWS)
+
+        # Empire internal COGS: edge-cached repeat traffic + B2/R2 zero-egress origin (~$0.0005/GB miss overhead)
+        empire_est_cogs_annual = eg * Fraction(5, 10000) * 12
+        empire_gross_margin_pct = (
+            float((managed_annual_prepay_total - empire_est_cogs_annual) / managed_annual_prepay_total * 100)
+            if managed_annual_prepay_total > 0
+            else 0.0
+        )
+
+        # Recommend optimal turnkey prepaid package
+        if monthly_egress_gb <= 15_000:
+            rec_tier = "starter_10tb_annual"
+        elif monthly_egress_gb <= 75_000:
+            rec_tier = "growth_50tb_annual"
+        else:
+            rec_tier = "scale_200tb_annual"
+
+        r2_patch = self.analyze_stack(
+            source_cloud=source_cloud,
+            target_rail="cloudflare_r2_2027",
+            monthly_egress_gb=monthly_egress_gb,
+            monthly_cross_az_gb=monthly_cross_az_gb,
+            monthly_nat_gb=monthly_nat_gb,
+            storage_gb=storage_gb,
+            bucket_or_domain=bucket_or_domain,
+        )
+
+        return {
+            "ok": True,
+            "domain": bucket_or_domain,
+            "source_cloud": source_cloud,
+            "inputs": {
+                "monthly_egress_gb": monthly_egress_gb,
+                "storage_gb": storage_gb,
+                "monthly_cross_az_gb": max(0, int(monthly_cross_az_gb)),
+                "monthly_nat_gb": max(0, int(monthly_nat_gb)),
+            },
+            "r2_2027_changelog_note": "Cloudflare R2 Standard storage rises +23.33% ($0.015 -> $0.0185/GB-mo) Jan 1 / Mar 15, 2027; egress remains $0.00/GB.",
+            "monthly_usd": {
+                "incumbent_total": round(float(incumbent_total), 2),
+                "incumbent_egress_only": round(float(incumbent_egress), 2),
+                "cloudflare_r2_2026_legacy": round(float(r2_2026_total), 2),
+                "cloudflare_r2_2027_new": round(float(r2_2027_total), 2),
+                "r2_2027_storage_hike_monthly": round(float(r2_2027_hike_monthly), 2),
+                "backblaze_b2_bw_alliance": round(float(b2_total), 2),
+                "empire_managed_30pct_payg": round(float(managed_30pct_monthly), 2),
+                "empire_managed_annual_equiv_monthly": round(float(managed_annual_prepay_total / 12), 2),
+                "empire_self_serve_proxy": round(float(proxy_self_serve_monthly), 2),
+            },
+            "annual_usd": {
+                "incumbent_total": round(float(incumbent_total * 12), 2),
+                "cloudflare_r2_2027_new": round(float(r2_2027_total * 12), 2),
+                "r2_2027_storage_hike_annual": round(float(r2_2027_hike_monthly * 12), 2),
+                "backblaze_b2_bw_alliance": round(float(b2_total * 12), 2),
+                "b2_savings_vs_r2_2027_annual": round(float(b2_vs_r2_2027_annual_savings), 2),
+                "empire_managed_30pct_payg": round(float(managed_30pct_monthly * 12), 2),
+                "empire_managed_annual_prepay": round(float(managed_annual_prepay_total), 2),
+                "savings_vs_incumbent_annual": round(float(managed_annual_savings_vs_incumbent), 2),
+            },
+            "unit_economics": {
+                "managed_rate_usd_per_gb": "0.027",
+                "annual_prepay_rate_usd_per_gb": "0.0225",
+                "self_serve_proxy_usd_per_gb": "0.015",
+                "aws_baseline_usd_per_gb": "0.090",
+                "discount_vs_aws_pct": 70.0,
+                "annual_prepay_discount_vs_aws_pct": 75.0,
+                "empire_est_gross_margin_pct": round(empire_gross_margin_pct, 2),
+                "hard_prepaid_spend_cap": True,
+                "recommended_prepaid_tier": rec_tier,
+                "partner_15pct_annual_commission_usd": round(float(managed_annual_prepay_total * Fraction(15, 100)), 2),
+            },
+            "exact_fractions": {
+                "incumbent_monthly": f"{incumbent_total.numerator}/{incumbent_total.denominator}",
+                "r2_2027_monthly": f"{r2_2027_total.numerator}/{r2_2027_total.denominator}",
+                "b2_monthly": f"{b2_total.numerator}/{b2_total.denominator}",
+                "empire_managed_annual_prepay": f"{managed_annual_prepay_total.numerator}/{managed_annual_prepay_total.denominator}",
+            },
+            "patches": r2_patch["patches"],
+            "rate_sources": [
+                src["source_url"],
+                CLOUD_EGRESS_RATE_CARDS["cloudflare_r2_2027"]["source_url"],
+                CLOUD_EGRESS_RATE_CARDS["backblaze_b2_bw_alliance"]["source_url"],
+            ],
         }
 
 
