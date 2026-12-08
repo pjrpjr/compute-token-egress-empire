@@ -1,24 +1,52 @@
-# Compute & Zero-Egress Arbitrage Clearinghouse
+# Cloud Egress & AI FinOps Clearinghouse (`compute-egress-surgeon`)
 
 [![CI](https://github.com/pjrpjr/compute-token-egress-empire/actions/workflows/ci.yml/badge.svg)](https://github.com/pjrpjr/compute-token-egress-empire/actions/workflows/ci.yml)
+[![Release v2.1.0](https://img.shields.io/github/v/release/pjrpjr/compute-token-egress-empire)](https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v2.1.0)
 
-Pure Python 3.12+ stdlib compute clearinghouse combining:
-- **0-Core Cost Crusher (`core_cost_crusher/`)**: Exact-Fraction double-entry SQLite WAL ledger (`0` float drift), global semantic cache, `V4-01` deterministic DFA compile-out compiler, and `V5-083` AWS/GCP-to-Cloudflare R2/Bandwidth Alliance zero-egress optimizer with runnable Terraform HCL & `rclone` output.
-- **Engine 1 (`engine1_prepaid_blackhole_gateway/`)**: Dual-track OpenAI/Anthropic-compatible prepaid gateway (`50%-off` transparent SLA smart routing + fixed-outcome blackbox packs + Streamable HTTP `/mcp` + `x402` Base Mainnet USDC + `Creem Live` top-up).
-- **Engine 2 (`engine2_depin_emission_harvester/`)**: Live Bittensor/Akash/Spot GPU subnet emission & payback ROI scanner + cost-crushed miner bundle generator.
-- **Engine 3 (`engine3_outage_ttc_short_alpha/`)**: Concurrent multi-provider LLM/Cloud outage probe + `S2-14` non-destructive TTC amplification ratio auditor.
-- **Engine 4 (`engine4_credit_coop_warrant_bank/`)**: Zero-credential co-hosted compute pod barter cycle solver (`S2-10`) + exact-Fraction Compute Warrant waterfall engine (`S2-15`).
-- **Engine 5 (`engine5_egress_sla_whale_hunter/`)**: Public DoH DNS/HTTPS egress exposure fingerprinter + RFC-3161 TSA SLA refund claim builder + zero-upfront contingency proposal engine.
+Zero-dependency Python 3.12+ & Node.js FinOps toolkit and hosted clearinghouse for cutting **AWS/GCP/Azure internet egress bills (70%–95%)**, auditing **Cloudflare R2 2027 pricing changes (+23.3% storage hike)**, recovering **contractual cloud & CI SLA bill credits** (with live Sectigo RFC-3161 timestamps), and routing **multi-provider LLM workloads at 50% below frontier retail**.
+
+- **Live R2 2027 & 30%-of-AWS Managed Zero-Egress Calculator**: [https://empire.fastmesh.dev/egress](https://empire.fastmesh.dev/egress)
+- **Live Domain Egress & SLA Forensic Dossier**: `https://empire.fastmesh.dev/audit/<domain>` (e.g. [/audit/apify.com](https://empire.fastmesh.dev/audit/apify.com))
+- **15%–20% Lifetime Channel Partner Program (AWS MSPs, FinOps Shops, VC Platform)**: [https://empire.fastmesh.dev/partners](https://empire.fastmesh.dev/partners)
+- **Hosted Portal**: [https://pjrpjr.github.io/compute-token-egress-empire/](https://pjrpjr.github.io/compute-token-egress-empire/)
+
+---
+
+## Key Capabilities
+
+1. **Cloudflare R2 2027 vs. AWS S3 / GCP / Backblaze B2 Exact-Fraction Calculator (`core_cost_crusher/`)**
+   - Uses Python `fractions.Fraction` (zero floating-point drift) across published AWS S3/CloudFront (`$0.09/GB`), GCP GCS (`$0.12/GB`), Azure Blob (`$0.087/GB`), Cloudflare R2 2026 (`$0.015/GB-mo`), **Cloudflare R2 2027 (`$0.0185/GB-mo`, announced Dec 8, 2026)**, Backblaze B2 Bandwidth Alliance (`$0.006/GB-mo`, `$0` egress), and Managed 30%-of-AWS Zero-Egress (`$0.027/GB` PAYG / `$0.0207–$0.0225/GB` annual prepaid with hard spend caps).
+   - Emits runnable Terraform HCL (`cloudflare_r2_bucket`, `b2_bucket`, `aws_vpc_endpoint`), `rclone sync` commands, and Envoy upstream configs.
+2. **Drop-In Upstream FinOps & AI Gateway Integrations (`packaging/integrations/`)**
+   - **Infracost / OpenCost CI Guard (`infracost_egress_guard.py`)** & **GitHub Action (`packaging/integrations/github-action`)**: parses `infracost breakdown --format json` and posts AWS/GCP/R2-2027 egress savings directly into PR summaries.
+   - **LiteLLM (`litellm_empire_callback.py`)**, **Portkey**, and **Helicone** (`portkey_helicone_configs.md`): drop-in OpenAI/Anthropic-compatible base URL (`https://empire.fastmesh.dev/v1`) with global semantic caching, deterministic extraction surrogates, and automatic 429/5xx multi-provider failover.
+3. **Contractual Cloud & GitHub Actions SLA Credit Recovery (`engine5_egress_sla_whale_hunter/`)**
+   - Correlates vendor status-page outages with public DNS/HTTPS edge headers and failed CI run IDs, seals evidence hashes via live Sectigo RFC-3161 TSA, and produces ready-to-file billing support tickets.
+4. **Zero-Credential Expiring Cloud Credit Co-Op & Metered Compute Lines (`engine4_credit_coop_warrant_bank/`)**
+   - HMAC canary-verified blind pods running inside the contributor's own VPC (`0` root cloud credentials shared) backed by double-entry exact-Fraction accounting.
+
+---
 
 ## Quickstart
 
 ```bash
-python3 -m unittest discover -s tests -v
-python3 -m runtime.empire_hunting_daemon --host 127.0.0.1 --port 18898
+# 1. Install zero-dependency CLI & stdio MCP server (v2.1.0)
+pip install https://github.com/pjrpjr/compute-token-egress-empire/releases/download/v2.1.0/compute_egress_surgeon-2.1.0-py3-none-any.whl
+
+# 2. Compare AWS S3/CloudFront vs R2 2027 vs Backblaze B2 vs Managed 30%-of-AWS
+compute-egress-surgeon compare --source aws_s3_cloudfront --egress-gb 50000 --storage-gb 100000
+
+# 3. Pipe Infracost JSON into GitHub PR FinOps Egress Guard
+infracost breakdown --path . --format json | python3 packaging/integrations/infracost_egress_guard.py --markdown
+
+# 4. Mint an instant $0.25 sandbox key for the live LLM & Zero-Egress Proxy
+curl -sX POST https://empire.fastmesh.dev/v1/keys/sandbox -H 'Content-Type: application/json' -d '{}'
+
+# 5. Run full local verification suite
+python3 -m pytest tests/ -v
 ```
 
-## Live Causal Bazaar & Payment Endpoints
+## Billing & Programmatic Settlement Rails
 
-- Storefront & Creem Live Fiat Checkout (`$9–$249`): `https://bazaar.fastmesh.dev/wallet`
-- Base Mainnet USDC (`eip155:8453`, `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`): `0x3A12566500467fa34987BB54791E450680Aa4d7B`
-- Portal: `https://pjrpjr.github.io/compute-token-egress-empire/`
+- **Enterprise / FinOps Clients**: Corporate Invoice / ACH / Wire, Corporate Card / Apple Pay ([Creem Wallet](https://bazaar.fastmesh.dev/wallet)), or `$0`-upfront 25%–30% success-only contingency.
+- **Programmatic API / MCP Agents**: Streamable HTTP `/mcp` (`https://empire.fastmesh.dev/mcp`) and optional Base USDC self-serve key minting (`POST /v1/keys/mint-x402`).
