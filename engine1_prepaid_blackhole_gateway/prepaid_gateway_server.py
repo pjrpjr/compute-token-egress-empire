@@ -539,9 +539,9 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
       <p class="muted">15%-20% lifetime rev-share on every Starter ($2,700/yr), Growth ($12,960/yr), or Scale ($49,680/yr) annual prepaid zero-egress client.</p>
     </div>
     <div class="card">
-      <h3>50%-Off LLM Gateway &amp; Blind Pods</h3>
-      <div class="price">15%-20% Recurring Split</div>
-      <p class="muted">Drop our base URL into LiteLLM, Portkey, or Helicone, or liquidate expiring startup AWS Bedrock / Azure credits at 0 root keys shared.</p>
+      <h3>Expiring Bedrock &amp; Azure Credit Desk</h3>
+      <div class="price">52%-96% Recovery &middot; 0 Root Keys</div>
+      <p class="muted">Monetize unused AWS Activate Bedrock (14 models) &amp; Microsoft for Startups Azure/Foundry (29 models) credits before expiry inside hardware-attested Intel TDX blind pods (<a href="/coop/install.sh">/coop/install.sh</a>) &mdash; plus 15%-20% partner split on LLM gateway volume.</p>
     </div>
   </div>
 
