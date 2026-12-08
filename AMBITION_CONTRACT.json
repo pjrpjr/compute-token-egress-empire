@@ -26,7 +26,7 @@
       "live_prey_source": "Live OpenRouter/Vast/RunPod/Shadeform pricing feeds, AWS/GCP/R2 public egress tariffs, and EU negative-electricity grid feeds",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "https://bazaar.fastmesh.dev/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp | run_id=r_2eccf39276ca | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v1.0.0"
+      "evidence_ref": "https://bazaar.fastmesh.dev/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp | run_id=r_2eccf39276ca | https://empire.fastmesh.dev/health | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v2.0.0"
     },
     {
       "pillar_id": "P1_PREPAID_BLACKHOLE_DUAL_TRACK_GATEWAY",
@@ -48,7 +48,7 @@
       "live_prey_source": "Live Creem Live fiat checkout tiers + Base Mainnet USDC x402 verification + upstream live LLM endpoints (OpenRouter/DeepSeek/Fireworks/Together)",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "https://empire.fastmesh.dev | https://empire.fastmesh.dev/mcp | https://pjrpjr.github.io/compute-token-egress-empire/ | https://bazaar.fastmesh.dev/x402/cards/empire_prepaid_compileout_gateway_v1/mcp | run_id=r_9fe2f575499a"
+      "evidence_ref": "https://empire.fastmesh.dev | https://empire.fastmesh.dev/health | https://empire.fastmesh.dev/mcp | https://pjrpjr.github.io/compute-token-egress-empire/ | https://bazaar.fastmesh.dev/x402/cards/empire_prepaid_compileout_gateway_v1/mcp | run_id=r_9fe2f575499a"
     },
     {
       "pillar_id": "P2_DEPIN_EMISSION_HARVESTER_AND_MINER",
@@ -69,7 +69,7 @@
       "live_prey_source": "Live Bittensor/Subtensor/TaoStats public subnet & TAO/USD pricing feeds + Akash network stats + Vast/RunPod spot GPU prices",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "evidence/depin_live_roi_table.json | evidence/miner_bundle_sn113/empire_depin_miner.py | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v1.1.0"
+      "evidence_ref": "https://axon.fastmesh.dev/axon/health | evidence/depin_axon_live_verification.json | evidence/depin_live_roi_table.json | evidence/miner_bundle_sn113/empire_depin_miner.py | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v2.0.0"
     },
     {
       "pillar_id": "P3_OUTAGE_TTC_SHORT_ALPHA_RADAR",
@@ -90,7 +90,7 @@
       "live_prey_source": "Live official OpenAI/Anthropic/Google/DeepSeek/Groq/Together/Fireworks/OpenRouter endpoints + AWS/GCP/Azure/Cloudflare status APIs -> veritas_predator alpha stream",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "evidence/compute_outage_ttc_alpha.jsonl | https://empire.fastmesh.dev/health | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v1.1.0"
+      "evidence_ref": "evidence/compute_outage_ttc_alpha.jsonl | evidence/empire_tradable_alpha_signals.jsonl | https://empire.fastmesh.dev/health | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v2.0.0"
     },
     {
       "pillar_id": "P4_CREDIT_COOP_AND_COMPUTE_WARRANT_BANK",
@@ -112,7 +112,7 @@
       "live_prey_source": "Live SEC Form D / YC / GitHub funded-startup credit-cohort discovery + cash-mouth exact-Fraction 10000-bps waterfall contracts",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "evidence/live_credit_coop_cohorts.json | https://bazaar.fastmesh.dev/x402/cards/empire_compute_warrant_waterfall_v1/mcp | run_id=r_6a89b1b3105d"
+      "evidence_ref": "evidence/live_credit_coop_cohorts.json | evidence/blind_pod_live_handshake.json | evidence/coop_warrant_outreach_receipts.json | https://empire.fastmesh.dev/coop/install.sh | https://bazaar.fastmesh.dev/x402/cards/empire_compute_warrant_waterfall_v1/mcp | run_id=r_6a89b1b3105d"
     },
     {
       "pillar_id": "P5_WHALE_EGRESS_AND_SLA_CONTINGENCY_HUNTER",
@@ -134,7 +134,7 @@
       "live_prey_source": "Live DNS/HTTPS header fingerprints across high-traffic AI/video/data domains + live AWS/GCP status outage windows + RFC-3161 TSA + bazaar_people_outcome_v1 / cash-mouth",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "evidence/whale_sweep_200plus.json | evidence/top_whales_live_sla_witnesses.json | evidence/wave1_live_outreach_receipts.json | https://bazaar.fastmesh.dev/x402/cards/empire_cloud_sla_refund_witness_v1/mcp | run_id=r_f0f82394645f"
+      "evidence_ref": "evidence/whale_sweep_200plus.json | evidence/top_whales_live_sla_witnesses.json | evidence/wave1_live_outreach_receipts.json | evidence/wave2_live_outreach_receipts.json | https://empire.fastmesh.dev/audit/apify.com | https://bazaar.fastmesh.dev/x402/cards/empire_cloud_sla_refund_witness_v1/mcp | run_id=r_f0f82394645f"
     },
     {
       "pillar_id": "P6_24X7_RACKNERD_DAEMON_AND_BAZAAR_ORGANS",
@@ -155,7 +155,7 @@
       "live_prey_source": "Live RackNerd 24x7 sweeps across public DNS whales, cloud/LLM status endpoints, DePIN subnets, and paid Bazaar x402 calls",
       "status": "FORGED_VERIFIED",
       "gate_id": "",
-      "evidence_ref": "https://empire.fastmesh.dev/health | https://github.com/pjrpjr/causal-bazaar-cards/pull/29 | https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pjrpjr%2Fcompute-token-egress-empire/versions/latest | https://glama.ai/mcp/servers/pjrpjr/compute-token-egress-empire | https://github.com/TensorBlock/awesome-mcp-servers/pull/8485 | https://dev.to/_7a15d9ce5ce729f89a8d5/zero-float-double-entry-ledger-939-976-aws-egress-collapse-rfc-3161-cloud-sla-outage-26do"
+      "evidence_ref": "https://empire.fastmesh.dev/health | https://axon.fastmesh.dev/axon/health | https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v2.0.0 | https://github.com/pjrpjr/causal-bazaar-cards/pull/29 | https://registry.modelcontextprotocol.io/v0.1/servers/io.github.pjrpjr%2Fcompute-token-egress-empire/versions/latest | https://glama.ai/mcp/servers/pjrpjr/compute-token-egress-empire | https://github.com/TensorBlock/awesome-mcp-servers/pull/8485 | https://dev.to/_7a15d9ce5ce729f89a8d5/zero-float-double-entry-ledger-939-976-aws-egress-collapse-rfc-3161-cloud-sla-outage-26do"
     }
   ]
 }

@@ -10,6 +10,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
@@ -127,51 +128,64 @@ def run_hunt_cycle(
     veritas_alpha_mirror: Optional[Path] = None,
     apex_snapshot: Optional[Path] = None,
 ) -> dict[str, Any]:
-    """Execute one full live multi-engine prey sweep with strict per-engine timeout & error isolation."""
+    """Execute one full live multi-engine prey sweep with bounded concurrency & strict per-engine isolation."""
     evidence_dir.mkdir(parents=True, exist_ok=True)
     alpha_path = evidence_dir / "compute_outage_ttc_alpha.jsonl"
     engine_errors: Dict[str, str] = {}
     engine_durations_sec: Dict[str, float] = {}
+    lock = threading.Lock()
 
-    outage_sweep = _run_isolated(
-        "engine3_outage_ttc",
-        lambda: run_outage_ttc_sweep(
-            alpha_jsonl_path=alpha_path,
-            veritas_alpha_mirror_path=veritas_alpha_mirror,
-            timeout=5.0,
-        ),
-        engine_errors,
-        engine_durations_sec,
-    )
-    whale_sweep = _run_isolated(
-        "engine5_whale_egress",
-        lambda: scan_whale_domains(
-            apex_snapshot_path=apex_snapshot,
-            limit=25,
-            timeout=5.0,
-        ),
-        engine_errors,
-        engine_durations_sec,
-    )
-    depin_scan = _run_isolated(
-        "engine2_depin_scanner",
-        lambda: scan_live_depin_subnets(timeout=6.0),
-        engine_errors,
-        engine_durations_sec,
-    )
-    wave2_status = _run_isolated(
+    def _safe_run(name: str, fn: Callable[[], dict[str, Any]]) -> dict[str, Any]:
+        local_err: Dict[str, str] = {}
+        local_dur: Dict[str, float] = {}
+        res = _run_isolated(name, fn, local_err, local_dur)
+        with lock:
+            engine_errors.update(local_err)
+            engine_durations_sec.update(local_dur)
+        return res
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_outage = pool.submit(
+            _safe_run,
+            "engine3_outage_ttc",
+            lambda: run_outage_ttc_sweep(
+                alpha_jsonl_path=alpha_path,
+                veritas_alpha_mirror_path=veritas_alpha_mirror,
+                timeout=5.0,
+            ),
+        )
+        f_whale = pool.submit(
+            _safe_run,
+            "engine5_whale_egress",
+            lambda: scan_whale_domains(
+                apex_snapshot_path=apex_snapshot,
+                limit=100,
+                timeout=3.0,
+                include_tranco=False,
+                probe_asset_subdomains=False,
+                max_workers=24,
+            ),
+        )
+        f_depin = pool.submit(
+            _safe_run,
+            "engine2_depin_scanner",
+            lambda: scan_live_depin_subnets(timeout=6.0),
+        )
+        f_coop = pool.submit(
+            _safe_run,
+            "engine4_credit_coop",
+            lambda: discover_credit_cohort_targets(limit=10, timeout=5.0),
+        )
+        outage_sweep = f_outage.result()
+        whale_sweep = f_whale.result()
+        depin_scan = f_depin.result()
+        coop_cohort = f_coop.result()
+
+    wave2_status = _safe_run(
         "engine2_wave2_staking",
         lambda: DePINAutoStakingController(service.ledger).evaluate_wave2_readiness(
             scan_report=depin_scan
         ),
-        engine_errors,
-        engine_durations_sec,
-    )
-    coop_cohort = _run_isolated(
-        "engine4_credit_coop",
-        lambda: discover_credit_cohort_targets(limit=10, timeout=5.0),
-        engine_errors,
-        engine_durations_sec,
     )
 
     cons = service.ledger.verify_conservation()
@@ -231,7 +245,7 @@ def main() -> int:
     veritas_path = Path(args.veritas_alpha_mirror) if Path("/root/ainaive-work/veritas_predator").exists() else None
     apex_path = Path(args.apex_snapshot) if Path(args.apex_snapshot).exists() else None
 
-    svc = EmpireGatewayService(data_dir=data_dir)
+    svc = EmpireGatewayService(data_dir=data_dir, evidence_dir=ev_dir)
 
     if args.once:
         res = run_hunt_cycle(

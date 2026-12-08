@@ -1,10 +1,12 @@
-"""Comprehensive verification suite for Engine 3 (Outage/TTC Veritas Radar) & Engine 5 (Whale Hunter/SLA/Outreach)."""
+"""Comprehensive verification suite for Engine 3 (Live Market Outage/TTC Veritas Alpha) & Engine 5 (Whale Hunter/Dossiers/SLA/Outreach)."""
 from __future__ import annotations
 
 import base64
+import io
 import json
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest import mock
 
@@ -14,18 +16,25 @@ from engine3_outage_ttc_short_alpha.outage_ttc_radar import (
     _parse_gcp_incidents,
     _parse_rss_incidents,
     _parse_statuspage_incidents,
+    correlate_tradable_alpha_signals,
+    fetch_hyperliquid_ai_depin_perps,
+    fetch_kalshi_ai_tech_markets,
+    fetch_polymarket_ai_compute_markets,
     measure_ttc_amplification,
     run_outage_ttc_sweep,
 )
 from engine5_egress_sla_whale_hunter.sla_refund_claim_builder import (
+    attach_live_sla_witness_to_dossier,
     build_sla_claim_from_live_incidents,
     build_sla_refund_claim,
     extract_live_incident_windows_for_cloud,
     verify_rfc3161_receipt_structure,
 )
 from engine5_egress_sla_whale_hunter.whale_contingency_closer import (
+    DEFAULT_EMPIRE_PUBLIC_URL,
     DEFAULT_PORTAL_URL,
     DEFAULT_X402_TERRAFORM_MCP,
+    audit_agentmail_inbox,
     dispatch_live_outreach_email,
     is_verified_corporate_email,
     prepare_whale_contingency_packet,
@@ -34,11 +43,28 @@ from engine5_egress_sla_whale_hunter.whale_egress_scanner import (
     _classify_cloud_signals,
     _extract_host,
     _is_candidate_corporate_domain,
+    build_whale_audit_dossier,
     fingerprint_domain_egress,
+    write_whale_audit_dossiers,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE_DIR = REPO_ROOT / "evidence"
+
+
+class _FakeHTTPResponse:
+    def __init__(self, payload: dict, status: int = 200) -> None:
+        self._raw = json.dumps(payload).encode("utf-8")
+        self.status = status
+
+    def read(self, _n: int = -1) -> bytes:
+        return self._raw
+
+    def __enter__(self) -> "_FakeHTTPResponse":
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
 
 
 class TestEngine3AndEngine5(unittest.TestCase):
@@ -184,7 +210,160 @@ class TestEngine3AndEngine5(unittest.TestCase):
         self.assertEqual(res_walled["ttc_margin_bleed_score"], 0.0)
         self.assertNotEqual(res_open["ttc_amplification_rho"], res_walled["ttc_amplification_rho"])
 
-    def test_05_rfc3161_der_structure_and_incident_sla_wiring(self) -> None:
+    def test_05_engine3_live_market_feeds_tg032_none_safe_and_correlation(self) -> None:
+        # 1. Fail-closed TG-032: unreachable APIs MUST emit ok=False and empty lists (ZERO synthetic prices)
+        with mock.patch(
+            "engine3_outage_ttc_short_alpha.outage_ttc_radar.fetch_public_json",
+            return_value={"ok": False, "status": 503, "data": None, "raw_sha256": "", "error": "upstream_down"},
+        ):
+            pm_down = fetch_polymarket_ai_compute_markets(include_clob_books=False)
+            hl_down = fetch_hyperliquid_ai_depin_perps()
+            ka_down = fetch_kalshi_ai_tech_markets()
+        self.assertFalse(pm_down["ok"])
+        self.assertEqual(pm_down["markets"], [])
+        self.assertFalse(hl_down["ok"])
+        self.assertEqual(hl_down["perps"], [])
+        self.assertIn("NVDA", hl_down["unlisted_tickers"])
+        self.assertFalse(ka_down["ok"])
+        self.assertEqual(ka_down["markets"], [])
+
+        # 2. Structured live parsing + cross-correlation -> empire-tradable-alpha/1.0
+        def _fake_market_json(url: str, **kwargs):  # type: ignore[no-untyped-def]
+            if "gamma-api.polymarket.com/markets" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "raw_sha256": "1" * 64,
+                    "data": [
+                        {
+                            "id": "99001",
+                            "conditionId": "0xabc",
+                            "question": "Will the average Ornn H100 rental price in December 2026 be above $3.00?",
+                            "slug": "h100-average-rental-price-in-december-2026-above-3pt00",
+                            "outcomePrices": '["0.385", "0.615"]',
+                            "volume": "707133.85",
+                            "volume24hr": 91283.91,
+                            "liquidity": "26088.42",
+                            "clobTokenIds": '["tok_yes_1", "tok_no_1"]',
+                            "closed": False,
+                        },
+                        {
+                            "id": "99002",
+                            "question": "Will Paris Saint-Germain win?",
+                            "slug": "ucl-psg-win",
+                            "outcomePrices": '["0.55", "0.45"]',
+                            "closed": False,
+                        },
+                    ],
+                }
+            if "gamma-api.polymarket.com/events" in url:
+                return {"ok": True, "status": 200, "raw_sha256": "2" * 64, "data": []}
+            if "clob.polymarket.com/book" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "raw_sha256": "3" * 64,
+                    "data": {"bids": [{"price": "0.38"}], "asks": [{"price": "0.39"}]},
+                }
+            if "api.hyperliquid.xyz/info" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "raw_sha256": "4" * 64,
+                    "data": [
+                        {"universe": [{"name": "TAO"}, {"name": "FET"}, {"name": "RENDER"}]},
+                        [
+                            {"markPx": "155.34", "oraclePx": "155.40", "openInterest": "70000", "dayNtlVlm": "3500000", "funding": "0.0000125"},
+                            {"markPx": "0.0907", "oraclePx": "0.0910", "openInterest": "17354874", "dayNtlVlm": "2668239", "funding": "-0.0003385"},
+                            {"markPx": "1.1025", "oraclePx": "1.1045", "openInterest": "1254337", "dayNtlVlm": "639870", "funding": "-0.0000378"},
+                        ],
+                    ],
+                }
+            if "api.elections.kalshi.com" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "raw_sha256": "5" * 64,
+                    "data": {
+                        "events": [
+                            {
+                                "event_ticker": "KXROBOTMARS-35",
+                                "title": "Will a humanoid robot walk on Mars before a human does?",
+                                "category": "Science and Technology",
+                                "markets": [
+                                    {
+                                        "ticker": "KXROBOTMARS-35-YES",
+                                        "title": "Humanoid robot on Mars",
+                                        "yes_bid_dollars": "0.1800",
+                                        "yes_ask_dollars": "0.2200",
+                                        "last_price_dollars": "0.2000",
+                                        "volume_24h_fp": "1200.0",
+                                    }
+                                ],
+                            }
+                        ]
+                    },
+                }
+            return {"ok": False, "status": 404, "data": None, "raw_sha256": ""}
+
+        with mock.patch("engine3_outage_ttc_short_alpha.outage_ttc_radar.fetch_public_json", side_effect=_fake_market_json):
+            pm = fetch_polymarket_ai_compute_markets(include_clob_books=True)
+            hl = fetch_hyperliquid_ai_depin_perps()
+            ka = fetch_kalshi_ai_tech_markets()
+
+        self.assertTrue(pm["ok"])
+        self.assertEqual(pm["matched_count"], 1)
+        self.assertEqual(pm["markets"][0]["yes_price"], 0.385)
+        self.assertEqual(pm["markets"][0]["best_bid"], 0.38)
+        self.assertEqual(pm["markets"][0]["best_ask"], 0.39)
+        self.assertEqual(pm["markets"][0]["spread_bps"], 100)
+
+        self.assertTrue(hl["ok"])
+        self.assertEqual(hl["matched_count"], 3)
+        self.assertIn("NVDA", hl["unlisted_tickers"])
+        fet = next(p for p in hl["perps"] if p["ticker"] == "FET")
+        self.assertTrue(fet["funding_dislocation"])
+        self.assertLess(fet["annualized_funding_pct"], -200.0)
+
+        self.assertTrue(ka["ok"])
+        self.assertEqual(ka["matched_count"], 1)
+        self.assertEqual(ka["markets"][0]["mid_price"], 0.2)
+
+        sigs = correlate_tradable_alpha_signals(
+            llm_probes=[{"provider": "openai", "degraded": False, "http_status": 401}],
+            detected_incidents=[
+                {
+                    "provider": "aws",
+                    "incident_id": "aws-1",
+                    "status": "active",
+                    "title": "S3 elevated errors",
+                    "evidence_sha256": "a" * 64,
+                }
+            ],
+            ttc_probes=[
+                {
+                    "domain": "openrouter.ai",
+                    "ttc_amplification_rho": 381.0,
+                    "ttc_margin_bleed_score": 38.1,
+                }
+            ],
+            polymarket_feed=pm,
+            hyperliquid_feed=hl,
+            kalshi_feed=ka,
+        )
+        self.assertEqual(len(sigs), 5)  # 1 PM + 3 HL + 1 Kalshi
+        for s in sigs:
+            self.assertEqual(s["schema_version"], "empire-tradable-alpha/1.0")
+            self.assertEqual(s["is_public"], 0)
+            self.assertTrue(s["veritas_schema_compatible"])
+            self.assertIsNotNone(s["live_price"])
+            self.assertEqual(len(s["evidence_sha256"]), 64)
+        pm_sig = next(s for s in sigs if s["venue"] == "polymarket")
+        self.assertEqual(pm_sig["direction_hypothesis"], "LONG_YES_GPU_RENTAL_FLOOR")
+        fet_sig = next(s for s in sigs if s["slug_or_ticker"] == "FET-PERP")
+        self.assertEqual(fet_sig["direction_hypothesis"], "LONG_DEPIN_PERP_NEGATIVE_FUNDING_CARRY")
+
+    def test_06_rfc3161_der_structure_and_incident_sla_wiring(self) -> None:
         fake_der = b"\x30\x82\x01\x00" + (b"\x01" * 100)
         digest = "a" * 64
         good_tsr = {
@@ -230,7 +409,6 @@ class TestEngine3AndEngine5(unittest.TestCase):
         self.assertIsNone(claim["dossier"]["claim_amount_usd"])
         self.assertEqual(claim["dossier"]["outage_windows_utc"], ["2026-12-07T08:00:00Z/2026-12-07T09:35:00Z"])
 
-        # Verify live RFC-3161 DER witness artifact if generated
         live_sample = EVIDENCE_DIR / "live_sla_claim_sample.json"
         if live_sample.is_file():
             doc = json.loads(live_sample.read_text(encoding="utf-8"))
@@ -242,7 +420,57 @@ class TestEngine3AndEngine5(unittest.TestCase):
                 )
             )
 
-    def test_06_corporate_email_hygiene_and_dispatch_fail_closed(self) -> None:
+    def test_07_whale_audit_dossier_generation_and_sla_attachment(self) -> None:
+        probe = {
+            "domain": "heygen.com",
+            "measured_at_utc": "2026-12-08T10:00:00Z",
+            "detected_cloud": "aws_s3_cloudfront",
+            "egress_tax_exposed": True,
+            "exposed_hosts": ["cdn.heygen.com"],
+            "cnames": ["d123.cloudfront.net"],
+            "tranco_rank": 11018,
+            "http_status": 200,
+            "header_evidence": {"via": "1.1 abc.cloudfront.net (CloudFront)", "x-amz-cf-id": "hg-test=="},
+            "evidence_sha256": "9" * 64,
+        }
+        dossier = build_whale_audit_dossier(probe)
+        self.assertTrue(dossier["ok"])
+        self.assertEqual(dossier["domain"], "heygen.com")
+        self.assertEqual(dossier["audit_url"], "https://empire.fastmesh.dev/audit/heygen.com")
+        self.assertEqual(dossier["tranco_rank"], 11018)
+        self.assertIsNone(dossier["disclosed_monthly_egress_gb"])
+        self.assertIsNone(dossier["disclosed_annual_savings_usd"])
+        self.assertIn("cloudflare_r2_bucket", dossier["terraform_hcl_patch"])
+        self.assertIn("rclone sync", dossier["rclone_migration_cmd"])
+        self.assertEqual(len(dossier["dossier_sha256"]), 64)
+
+        fake_sweep = {
+            "detected_incident_windows": [
+                {
+                    "provider": "aws",
+                    "incident_id": "aws-inc-7",
+                    "title": "CloudFront edge latency",
+                    "service_or_region": "CloudFront @ global",
+                    "status": "resolved",
+                    "duration_minutes": 80.0,
+                    "window_iso": "2026-12-07T12:00:00Z/2026-12-07T13:20:00Z",
+                    "source_url": "https://health.aws.amazon.com/public/currentevents",
+                    "evidence_sha256": "c" * 64,
+                }
+            ]
+        }
+        enriched = attach_live_sla_witness_to_dossier(dossier, outage_sweep=fake_sweep, include_live_tsa=False)
+        self.assertIsNotNone(enriched["sla_witness"])
+        self.assertEqual(enriched["sla_witness"]["sla_credit_pct"], 10)
+        self.assertNotEqual(enriched["dossier_sha256"], dossier["dossier_sha256"])
+
+        with tempfile.TemporaryDirectory() as td:
+            idx = write_whale_audit_dossiers([probe], audits_dir=td)
+            self.assertEqual(idx["dossier_count"], 1)
+            self.assertTrue((Path(td) / "heygen.com.json").is_file())
+            self.assertTrue((Path(td) / "_index.json").is_file())
+
+    def test_08_corporate_email_hygiene_audit_and_resend_fallback(self) -> None:
         self.assertTrue(is_verified_corporate_email("jakub.balada@apify.com", "apify.com"))
         self.assertTrue(is_verified_corporate_email("petr@raycast.com", "www.raycast.com"))
         self.assertFalse(is_verified_corporate_email("sanpatel323@gmail.com", "apify.com"))
@@ -285,12 +513,71 @@ class TestEngine3AndEngine5(unittest.TestCase):
             recipient_role="Co-Founder & CTO",
         )
         self.assertTrue(good_pkt["ready_to_send"])
+        self.assertEqual(good_pkt["audit_url"], f"{DEFAULT_EMPIRE_PUBLIC_URL}/audit/apify.com")
+        self.assertIn(good_pkt["audit_url"], good_pkt["body"])
         self.assertIn(DEFAULT_PORTAL_URL, good_pkt["body"])
         self.assertIn(DEFAULT_X402_TERRAFORM_MCP, good_pkt["body"])
         self.assertIn("opt out", good_pkt["body"].lower())
         self.assertIn("f" * 64, good_pkt["body"])
 
-    def test_07_live_evidence_artifacts_integrity(self) -> None:
+        # Test clean AgentMail 429 -> Resend DKIM fallback without real network
+        def _fake_urlopen(req, timeout=15.0):  # type: ignore[no-untyped-def]
+            if "api.agentmail.to" in req.full_url:
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", {}, io.BytesIO(b'{"code":"rate_limit_exceeded"}')
+                )
+            return _FakeHTTPResponse({"id": "resend-uuid-12345"}, status=200)
+
+        with mock.patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+            fb = dispatch_live_outreach_email(
+                packet=good_pkt,
+                api_key="am_dummy",
+                fallback_to_resend=True,
+                resend_api_key="re_dummy",
+            )
+        self.assertTrue(fb["delivered"])
+        self.assertEqual(fb["rail"], "resend_api_v1")
+        self.assertEqual(fb["message_id"], "resend-uuid-12345")
+        self.assertTrue(fb["fallback_from_agentmail_429"])
+
+        # Test inbox audit reconciliation logic with mocked API
+        def _fake_audit_open(req, timeout=15.0):  # type: ignore[no-untyped-def]
+            if "/messages" in req.full_url:
+                return _FakeHTTPResponse(
+                    {
+                        "messages": [
+                            {
+                                "message_id": "<ses-1@email.amazonses.com>",
+                                "thread_id": "t1",
+                                "from": "cloud-finops-desk@agentmail.to",
+                                "to": ["jakub.balada@apify.com"],
+                                "subject": "[apify.com] Cut egress",
+                                "labels": ["sent"],
+                            }
+                        ]
+                    }
+                )
+            if "/threads" in req.full_url:
+                return _FakeHTTPResponse({"threads": []})
+            return _FakeHTTPResponse({"inboxes": [{"inbox_id": "cloud-finops-desk@agentmail.to"}]})
+
+        with mock.patch("urllib.request.urlopen", side_effect=_fake_audit_open):
+            aud = audit_agentmail_inbox(
+                wave1_receipts=[
+                    {
+                        "domain": "apify.com",
+                        "recipient_email": "jakub.balada@apify.com",
+                        "message_id": "<ses-1@email.amazonses.com>",
+                        "delivered": True,
+                    }
+                ],
+                api_key="am_dummy",
+            )
+        self.assertTrue(aud["ok"])
+        self.assertEqual(aud["external_reply_count"], 0)
+        self.assertTrue(aud["wave1_outbox_reconciliation"][0]["confirmed_in_live_outbox"])
+
+    def test_09_live_evidence_artifacts_and_dual_jsonl_sweep(self) -> None:
         sweep_p = EVIDENCE_DIR / "whale_sweep_200plus.json"
         if sweep_p.is_file():
             sw = json.loads(sweep_p.read_text(encoding="utf-8"))
@@ -313,8 +600,22 @@ class TestEngine3AndEngine5(unittest.TestCase):
             self.assertGreaterEqual(len(latest.get("ttc_amplification_probes") or []), 1)
             self.assertGreaterEqual(len(latest.get("detected_incident_windows") or []), 1)
 
+        tradable_p = EVIDENCE_DIR / "empire_tradable_alpha_signals.jsonl"
+        if tradable_p.is_file():
+            tlines = [json.loads(ln) for ln in tradable_p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+            self.assertGreaterEqual(len(tlines), 2)
+            venues = {row.get("venue") for row in tlines}
+            self.assertIn("polymarket", venues)
+            self.assertIn("hyperliquid", venues)
+            for row in tlines[-10:]:
+                self.assertEqual(row.get("schema_version"), "empire-tradable-alpha/1.0")
+                self.assertEqual(row.get("is_public"), 0)
+                self.assertIsNotNone(row.get("live_price"))
+
         with tempfile.TemporaryDirectory() as td:
-            out_jsonl = Path(td) / "alpha.jsonl"
+            out_jsonl = Path(td) / "compute_outage_ttc_alpha.jsonl"
+            mirror_dir = Path(td) / "veritas"
+            mirror_jsonl = mirror_dir / "compute_outage_ttc_alpha.jsonl"
             with mock.patch(
                 "engine3_outage_ttc_short_alpha.outage_ttc_radar._probe_single_llm",
                 return_value={"provider": "openai", "http_status": 401, "latency_ms": 120.0, "degraded": False},
@@ -323,11 +624,67 @@ class TestEngine3AndEngine5(unittest.TestCase):
                 return_value={"feed": "gcp_incidents", "ok": True, "indicator": "none", "active_incidents": 0, "incidents": []},
             ), mock.patch(
                 "engine3_outage_ttc_short_alpha.outage_ttc_radar.measure_ttc_amplification",
-                return_value={"ok": True, "domain": "api.openai.com", "ttc_amplification_rho": 1.0, "ttc_margin_bleed_score": 0.0, "unwalled_public_endpoints": 0},
+                return_value={"ok": True, "domain": "api.openai.com", "ttc_amplification_rho": 55.0, "ttc_margin_bleed_score": 5.5, "unwalled_public_endpoints": 1},
+            ), mock.patch(
+                "engine3_outage_ttc_short_alpha.outage_ttc_radar.fetch_polymarket_ai_compute_markets",
+                return_value={
+                    "ok": True,
+                    "venue": "polymarket",
+                    "matched_count": 1,
+                    "markets": [
+                        {
+                            "market_id": "pm1",
+                            "slug": "h100-above-3pt00",
+                            "question": "H100 above $3.00?",
+                            "yes_price": 0.4,
+                            "no_price": 0.6,
+                            "volume24hr": 50000.0,
+                            "liquidity": 15000.0,
+                            "clob_token_ids": ["t1"],
+                            "matched_themes": ["gpu_h100_compute"],
+                            "market_raw_sha256": "a" * 64,
+                        }
+                    ],
+                },
+            ), mock.patch(
+                "engine3_outage_ttc_short_alpha.outage_ttc_radar.fetch_hyperliquid_ai_depin_perps",
+                return_value={
+                    "ok": True,
+                    "venue": "hyperliquid",
+                    "matched_count": 1,
+                    "dislocated_count": 1,
+                    "perps": [
+                        {
+                            "ticker": "TAO",
+                            "sector": "depin_compute",
+                            "is_delisted": False,
+                            "mark_px": 155.0,
+                            "oracle_px": 155.1,
+                            "open_interest_usd": 10_000_000.0,
+                            "volume_24h_usd": 3_000_000.0,
+                            "hourly_funding_rate": -0.0001,
+                            "annualized_funding_pct": -87.6,
+                            "basis_bps": -6.45,
+                            "funding_dislocation": True,
+                            "market_raw_sha256": "b" * 64,
+                        }
+                    ],
+                    "unlisted_tickers": ["NVDA"],
+                },
+            ), mock.patch(
+                "engine3_outage_ttc_short_alpha.outage_ttc_radar.fetch_kalshi_ai_tech_markets",
+                return_value={"ok": False, "venue": "kalshi", "matched_count": 0, "markets": []},
             ):
-                rec = run_outage_ttc_sweep(alpha_jsonl_path=out_jsonl, ttc_targets=[("api.openai.com", ("https://api.openai.com/v1/models",))])
+                rec = run_outage_ttc_sweep(
+                    alpha_jsonl_path=out_jsonl,
+                    veritas_alpha_mirror_path=mirror_jsonl,
+                    ttc_targets=[("api.openai.com", ("https://api.openai.com/v1/models",))],
+                )
                 self.assertEqual(rec["is_public"], 0)
+                self.assertEqual(rec["tradable_alpha_signal_count"], 2)
                 self.assertTrue(out_jsonl.is_file())
+                self.assertTrue((Path(td) / "empire_tradable_alpha_signals.jsonl").is_file())
+                self.assertTrue((mirror_dir / "empire_tradable_alpha_signals.jsonl").is_file())
 
 
 if __name__ == "__main__":

@@ -240,3 +240,43 @@ def build_sla_claim_from_live_incidents(
         monthly_egress_gb=monthly_egress_gb,
         include_live_tsa=include_live_tsa,
     )
+
+
+def attach_live_sla_witness_to_dossier(
+    dossier: Mapping[str, Any],
+    *,
+    outage_sweep: Mapping[str, Any],
+    include_live_tsa: bool = True,
+) -> dict[str, Any]:
+    """Attach a live RFC-3161 SLA witness (when matching cloud incidents exist) onto a whale audit dossier."""
+    updated = dict(dossier)
+    domain = str(updated.get("domain") or "").strip().lower()
+    detected_cloud = str(updated.get("detected_cloud") or "")
+    claim = build_sla_claim_from_live_incidents(
+        customer_domain=domain,
+        detected_cloud=detected_cloud,
+        outage_sweep=outage_sweep,
+        monthly_cloud_bill_usd=None,
+        monthly_egress_gb=None,
+        include_live_tsa=include_live_tsa,
+    )
+    if claim.get("ok"):
+        d_core = claim.get("dossier") if isinstance(claim.get("dossier"), Mapping) else {}
+        tsa = claim.get("tsa_receipt") if isinstance(claim.get("tsa_receipt"), Mapping) else {}
+        updated["sla_witness"] = {
+            "ok": True,
+            "cloud_provider": d_core.get("cloud_provider"),
+            "outage_minutes": d_core.get("outage_minutes"),
+            "availability_pct": d_core.get("availability_pct"),
+            "sla_credit_pct": d_core.get("sla_credit_pct"),
+            "outage_windows_utc": list(d_core.get("outage_windows_utc") or []),
+            "incident_refs": list(d_core.get("incident_refs") or []),
+            "evidence_sha256": str(claim.get("evidence_sha256") or ""),
+            "tsa_verified": bool(claim.get("tsa_verified")),
+            "tsa_provider": str(tsa.get("provider") or ""),
+            "tsr_sha256": str(tsa.get("tsr_sha256") or ""),
+            "issued_at_utc": str(tsa.get("issued_at_utc") or ""),
+        }
+        updated.pop("dossier_sha256", None)
+        updated["dossier_sha256"] = sha256_hex(canonical_json_bytes(updated))
+    return updated

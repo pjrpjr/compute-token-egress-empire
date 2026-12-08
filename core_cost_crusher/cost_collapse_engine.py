@@ -457,23 +457,64 @@ class ZeroEgressHypergraphSolver:
 # Multi-provider OpenAI-compatible live upstream LLM catalog (exact published wholesale Fraction rates per 1M tokens)
 UPSTREAM_PROVIDER_CATALOG: Tuple[Dict[str, Any], ...] = (
     {
-        "provider": "openrouter",
-        "env_vars": ("OPENROUTER_API_KEY",),
-        "vault_domains": ("openrouter.ai",),
-        "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-        "default_model": "deepseek/deepseek-chat",
-        "prompt_usd_1m": Fraction(27, 100),
-        "completion_usd_1m": Fraction(110, 100),
-        "extra_headers": {"HTTP-Referer": "https://empire.fastmesh.dev", "X-Title": "Compute Empire Clearinghouse"},
-    },
-    {
         "provider": "groq",
         "env_vars": ("GROQ_API_KEY",),
         "vault_domains": ("console.groq.com", "api.groq.com"),
         "endpoint": "https://api.groq.com/openai/v1/chat/completions",
-        "default_model": "llama-3.3-70b-versatile",
-        "prompt_usd_1m": Fraction(59, 100),
-        "completion_usd_1m": Fraction(79, 100),
+        "default_model": "llama-3.1-8b-instant",
+        "prompt_usd_1m": Fraction(5, 100),
+        "completion_usd_1m": Fraction(8, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "huggingface",
+        "env_vars": ("HF_TOKEN", "HUGGINGFACE_API_KEY"),
+        "vault_domains": ("huggingface.co", "router.huggingface.co"),
+        "endpoint": "https://router.huggingface.co/v1/chat/completions",
+        "default_model": "Qwen/Qwen2.5-7B-Instruct",
+        "prompt_usd_1m": Fraction(8, 100),
+        "completion_usd_1m": Fraction(16, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "siliconflow",
+        "env_vars": ("SILICONFLOW_API_KEY",),
+        "vault_domains": ("cloud.siliconflow.cn",),
+        "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
+        "default_model": "Qwen/Qwen2.5-7B-Instruct",
+        "prompt_usd_1m": Fraction(10, 100),
+        "completion_usd_1m": Fraction(20, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "featherless",
+        "env_vars": ("FEATHERLESS_API_KEY",),
+        "vault_domains": ("featherless.ai",),
+        "endpoint": "https://api.featherless.ai/v1/chat/completions",
+        "default_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+        "prompt_usd_1m": Fraction(10, 100),
+        "completion_usd_1m": Fraction(20, 100),
+        "extra_headers": {},
+    },
+    {
+        "provider": "martllm",
+        "env_vars": ("MARTLLM_API_KEY",),
+        "vault_domains": ("api.martllm.com", "martllm.com"),
+        "endpoint": "https://api.martllm.com/v1/chat/completions",
+        "default_model": "deepseek/deepseek-v4-1-flash-1017-uncensored",
+        "prompt_usd_1m": Fraction(12, 100),
+        "completion_usd_1m": Fraction(35, 100),
+        "min_max_tokens": 256,
+        "extra_headers": {},
+    },
+    {
+        "provider": "gemini_openai",
+        "env_vars": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        "vault_domains": ("generativelanguage.googleapis.com", "aistudio.google.com"),
+        "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "default_model": "gemini-2.5-flash",
+        "prompt_usd_1m": Fraction(15, 100),
+        "completion_usd_1m": Fraction(60, 100),
         "extra_headers": {},
     },
     {
@@ -497,24 +538,24 @@ UPSTREAM_PROVIDER_CATALOG: Tuple[Dict[str, Any], ...] = (
         "extra_headers": {},
     },
     {
-        "provider": "siliconflow",
-        "env_vars": ("SILICONFLOW_API_KEY",),
-        "vault_domains": ("cloud.siliconflow.cn",),
-        "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
-        "default_model": "Qwen/Qwen2.5-7B-Instruct",
-        "prompt_usd_1m": Fraction(10, 100),
-        "completion_usd_1m": Fraction(20, 100),
+        "provider": "ppio",
+        "env_vars": ("PPIO_API_KEY",),
+        "vault_domains": ("ppio.cn", "ppio.com"),
+        "endpoint": "https://api.ppinfra.com/v3/openai/chat/completions",
+        "default_model": "deepseek/deepseek-v3",
+        "prompt_usd_1m": Fraction(20, 100),
+        "completion_usd_1m": Fraction(80, 100),
         "extra_headers": {},
     },
     {
-        "provider": "gemini_openai",
-        "env_vars": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        "vault_domains": ("generativelanguage.googleapis.com", "aistudio.google.com"),
-        "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-        "default_model": "gemini-2.5-flash",
-        "prompt_usd_1m": Fraction(15, 100),
-        "completion_usd_1m": Fraction(60, 100),
-        "extra_headers": {},
+        "provider": "openrouter",
+        "env_vars": ("OPENROUTER_API_KEY",),
+        "vault_domains": ("openrouter.ai",),
+        "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+        "default_model": "openrouter/free",
+        "prompt_usd_1m": Fraction(27, 100),
+        "completion_usd_1m": Fraction(110, 100),
+        "extra_headers": {"HTTP-Referer": "https://empire.fastmesh.dev", "X-Title": "Compute Empire Clearinghouse"},
     },
     {
         "provider": "deepseek",
@@ -574,7 +615,7 @@ def _read_vault_api_keys_in_memory(vault_db: Optional[Path] = None) -> Dict[str,
 
 
 class LiveUpstreamLLMExecutor:
-    """Zero-secret multi-provider live LLM completion executor with automatic provider failover."""
+    """Zero-secret multi-provider cheapest-cost-first live LLM executor with automatic 429/5xx failover."""
 
     def __init__(
         self,
@@ -582,10 +623,15 @@ class LiveUpstreamLLMExecutor:
         secret_file_paths: Sequence[Path] = (),
         vault_db_path: Optional[Path] = None,
         timeout: float = 20.0,
+        cooldown_sec: float = 30.0,
+        http_post_json: Optional[Any] = None,
     ) -> None:
         self._secret_files = tuple(Path(p) for p in secret_file_paths)
         self._vault_db_path = vault_db_path
         self.timeout = float(timeout)
+        self.cooldown_sec = float(cooldown_sec)
+        self._http_post_json = http_post_json or fetch_public_json
+        self._cooldown_until: Dict[str, float] = {}
 
     def _candidate_secret_files(self) -> List[Path]:
         files: List[Path] = []
@@ -595,8 +641,12 @@ class LiveUpstreamLLMExecutor:
         files.extend(self._secret_files)
         return files
 
+    @staticmethod
+    def _blended_wholesale_1m(spec: Mapping[str, Any]) -> Fraction:
+        return Fraction(3, 4) * spec["prompt_usd_1m"] + Fraction(1, 4) * spec["completion_usd_1m"]
+
     def _resolve_provider_chain(self) -> List[Tuple[Dict[str, Any], str, str]]:
-        """Return ordered list of (provider_spec, api_key, model_override) strictly in memory."""
+        """Return cheapest-cost-first ordered list of (provider_spec, api_key, model_override) strictly in memory."""
         file_env: Dict[str, str] = {}
         for fp in self._candidate_secret_files():
             file_env.update(_read_dotenv_file_in_memory(fp))
@@ -607,7 +657,7 @@ class LiveUpstreamLLMExecutor:
             or file_env.get("EMPIRE_UPSTREAM_PROVIDER")
             or ""
         ).strip().lower()
-        model_override = (
+        global_model_override = (
             os.environ.get("EMPIRE_UPSTREAM_MODEL")
             or file_env.get("EMPIRE_UPSTREAM_MODEL")
             or ""
@@ -628,13 +678,27 @@ class LiveUpstreamLLMExecutor:
                         key = val
                         break
             if key:
-                chosen_model = model_override if (preferred and spec["provider"] == preferred and model_override) else (
-                    model_override if (not preferred and len(resolved) == 0 and model_override and spec["provider"] == "gemini_openai") else ""
+                prov = str(spec["provider"])
+                per_prov_env = f"EMPIRE_MODEL_{prov.upper()}"
+                per_prov_model = (
+                    os.environ.get(per_prov_env, "").strip()
+                    or file_env.get(per_prov_env, "").strip()
+                )
+                chosen_model = per_prov_model or (
+                    global_model_override if (preferred and prov == preferred and global_model_override) else ""
                 )
                 resolved.append((spec, key, chosen_model))
 
-        if preferred:
-            resolved.sort(key=lambda item: 0 if item[0]["provider"] == preferred else 1)
+        now_mono = time.monotonic()
+        # Sort: healthy (not in 429/5xx cooldown) -> preferred override -> cheapest exact Fraction wholesale blended rate
+        resolved.sort(
+            key=lambda item: (
+                1 if self._cooldown_until.get(str(item[0]["provider"]), 0.0) > now_mono else 0,
+                0 if (preferred and str(item[0]["provider"]) == preferred) else 1,
+                self._blended_wholesale_1m(item[0]),
+                str(item[0]["provider"]),
+            )
+        )
         return resolved
 
     def configured_providers(self) -> List[str]:
@@ -676,29 +740,31 @@ class LiveUpstreamLLMExecutor:
             req_messages = [{"role": "user", "content": prompt}]
 
         errors: List[str] = []
+        providers_tried: List[str] = []
         capped_tokens = max(16, min(4096, int(max_tokens or 512)))
 
         for spec, api_key, override_model in chain:
-            prov = spec["provider"]
-            # Use requested model directly on OpenRouter; map to provider's live wholesale model elsewhere
+            prov = str(spec["provider"])
+            providers_tried.append(prov)
             if override_model:
                 target_model = override_model
-            elif prov == "openrouter" and "/" in model:
+            elif prov == "openrouter" and "/" in model and str(spec["default_model"]) != "openrouter/free":
                 target_model = model
             else:
                 target_model = str(spec["default_model"])
 
+            prov_max_tokens = max(capped_tokens, int(spec.get("min_max_tokens") or 0))
             payload: Dict[str, Any] = {
                 "model": target_model,
                 "messages": req_messages,
-                "max_tokens": capped_tokens,
+                "max_tokens": min(4096, prov_max_tokens),
             }
             if temperature is not None:
                 payload["temperature"] = float(temperature)
 
             headers = {"Authorization": f"Bearer {api_key}", **spec.get("extra_headers", {})}
             t0 = time.monotonic()
-            up_res = fetch_public_json(
+            up_res = self._http_post_json(
                 spec["endpoint"],
                 method="POST",
                 headers=headers,
@@ -707,7 +773,10 @@ class LiveUpstreamLLMExecutor:
             )
             lat_ms = round((time.monotonic() - t0) * 1000.0, 2)
             if not up_res.get("ok"):
-                err_code = up_res.get("status") or up_res.get("error") or "unreachable"
+                status_code = int(up_res.get("status") or 0)
+                if status_code == 429 or status_code >= 500 or status_code == 0:
+                    self._cooldown_until[prov] = time.monotonic() + self.cooldown_sec
+                err_code = status_code or up_res.get("error") or "unreachable"
                 errors.append(f"{prov}:{err_code}")
                 continue
 
@@ -722,6 +791,7 @@ class LiveUpstreamLLMExecutor:
                 errors.append(f"{prov}:empty_content")
                 continue
 
+            self._cooldown_until.pop(prov, None)
             usage_raw = data.get("usage") if isinstance(data.get("usage"), Mapping) else {}
             p_toks = int(usage_raw.get("prompt_tokens") or 0) or None
             c_toks = int(usage_raw.get("completion_tokens") or 0) or None
@@ -735,11 +805,14 @@ class LiveUpstreamLLMExecutor:
                 "completion_tokens": c_toks,
                 "prompt_usd_1m": spec["prompt_usd_1m"],
                 "completion_usd_1m": spec["completion_usd_1m"],
+                "failover_attempts": len(errors),
+                "providers_tried": providers_tried,
             }
 
         return {
             "ok": False,
-            "error": "all_upstream_providers_failed:" + ",".join(errors[:5]),
+            "error": "all_upstream_providers_failed:" + ",".join(errors[:6]),
+            "providers_tried": providers_tried,
         }
 
 

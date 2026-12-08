@@ -15,6 +15,7 @@ from .net_guard import canonical_json_bytes, load_or_create_hmac_secret, utc_now
 
 ACCOUNTS = (
     "external_cash_in",
+    "sandbox_trial_subsidy",
     "prepaid_customer_float",
     "upstream_cogs",
     "gross_profit_vault",
@@ -143,6 +144,39 @@ class ExactEmpireLedger:
                     status TEXT NOT NULL DEFAULT 'active',
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS x402_minted_txs (
+                    tx_hash TEXT PRIMARY KEY,
+                    api_key_hash TEXT NOT NULL,
+                    owner_label TEXT NOT NULL,
+                    amount_num INTEGER NOT NULL,
+                    amount_den INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS sandbox_issuances (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    client_ip_hash TEXT NOT NULL,
+                    api_key_hash TEXT NOT NULL,
+                    issued_at_epoch INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_sandbox_ip_time
+                    ON sandbox_issuances(client_ip_hash, issued_at_epoch);
+                CREATE TABLE IF NOT EXISTS contingency_engagements (
+                    engagement_id TEXT PRIMARY KEY,
+                    domain TEXT NOT NULL,
+                    contact_name TEXT NOT NULL,
+                    contact_email TEXT NOT NULL,
+                    company_name TEXT NOT NULL,
+                    detected_cloud TEXT NOT NULL,
+                    contingency_bps INTEGER NOT NULL,
+                    monthly_egress_gb INTEGER,
+                    monthly_cloud_bill_usd INTEGER,
+                    evidence_sha256 TEXT NOT NULL,
+                    agreement_sha256 TEXT NOT NULL,
+                    signature_hmac TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'signed',
+                    created_at TEXT NOT NULL
                 );
                 """
             )
@@ -305,11 +339,13 @@ class ExactEmpireLedger:
         payment_ref: str,
         is_warrant: bool = False,
         warrant_bps: int = 0,
+        key_prefix: Optional[str] = None,
+        debit_account: Optional[str] = None,
     ) -> dict[str, Any]:
         """Mint a prepaid gateway key backed by an exact Fraction deposit entry."""
         if deposit_usd <= 0:
             raise ValueError("deposit_usd must be positive")
-        prefix = "sk-empire-warrant-" if is_warrant else "sk-empire-"
+        prefix = key_prefix if key_prefix is not None else ("sk-empire-warrant-" if is_warrant else "sk-empire-")
         api_key = prefix + secrets.token_hex(18)
         key_hash = hashlib.sha256(api_key.encode("ascii")).hexdigest()
         now = utc_now()
@@ -337,7 +373,7 @@ class ExactEmpireLedger:
                 ),
             )
             conn.commit()
-        debit_acct = "warrant_principal_credits" if is_warrant else "external_cash_in"
+        debit_acct = debit_account or ("warrant_principal_credits" if is_warrant else "external_cash_in")
         self.post_balanced(
             tx_id=f"topup:{key_hash[:16]}:{secrets.token_hex(4)}",
             kind="prepaid_topup" if not is_warrant else "warrant_credit_line",
@@ -354,6 +390,213 @@ class ExactEmpireLedger:
             "rail": rail,
             "payment_ref": payment_ref,
         }
+
+    def is_x402_tx_redeemed(self, tx_hash: str) -> bool:
+        norm = (tx_hash or "").strip().lower()
+        if not norm:
+            return False
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT tx_hash FROM x402_minted_txs WHERE tx_hash = ?", (norm,)
+            ).fetchone()
+        return row is not None
+
+    def mint_x402_key_once(
+        self,
+        *,
+        tx_hash: str,
+        owner_label: str,
+        deposit_usd: Fraction,
+        key_prefix: str = "emp_live_",
+    ) -> dict[str, Any]:
+        """Atomically redeem a verified Base USDC tx_hash ONCE (replay-proof via UNIQUE PRIMARY KEY)."""
+        norm_tx = (tx_hash or "").strip().lower()
+        if not norm_tx:
+            return {"ok": False, "error": "missing_tx_hash"}
+        if deposit_usd <= 0:
+            return {"ok": False, "error": "deposit_usd_must_be_positive"}
+        api_key = key_prefix + secrets.token_hex(18)
+        key_hash = hashlib.sha256(api_key.encode("ascii")).hexdigest()
+        now = utc_now()
+        try:
+            with closing(self._connect()) as conn:
+                conn.execute(
+                    """
+                    INSERT INTO x402_minted_txs(tx_hash, api_key_hash, owner_label, amount_num, amount_den, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (norm_tx, key_hash, owner_label, int(deposit_usd.numerator), int(deposit_usd.denominator), now),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO prepaid_accounts(
+                        api_key, key_hash, owner_label, rail, payment_ref,
+                        deposited_num, deposited_den, spent_num, spent_den,
+                        status, is_warrant, warrant_bps, created_at, updated_at
+                    ) VALUES (?, ?, ?, 'usdc_base_x402', ?, ?, ?, 0, 1, 'active', 0, 0, ?, ?)
+                    """,
+                    (
+                        api_key,
+                        key_hash,
+                        owner_label,
+                        norm_tx,
+                        int(deposit_usd.numerator),
+                        int(deposit_usd.denominator),
+                        now,
+                        now,
+                    ),
+                )
+                conn.commit()
+        except sqlite3.IntegrityError:
+            return {"ok": False, "error": "x402_tx_hash_already_redeemed", "tx_hash": norm_tx}
+        self.post_balanced(
+            tx_id=f"x402:{norm_tx[:24]}",
+            kind="x402_usdc_mint",
+            debits={"external_cash_in": deposit_usd},
+            credits={"prepaid_customer_float": deposit_usd},
+            memo=f"usdc_base_x402:{norm_tx}",
+            metadata={"owner_label": owner_label, "tx_hash": norm_tx},
+        )
+        return {
+            "ok": True,
+            "api_key": api_key,
+            "key_hash": key_hash,
+            "balance_usd": usd_str(deposit_usd),
+            "rail": "usdc_base_x402",
+            "payment_ref": norm_tx,
+            "tx_hash": norm_tx,
+        }
+
+    def issue_sandbox_trial_key(
+        self,
+        *,
+        client_ip: str,
+        owner_label: str = "sandbox_trial",
+        deposit_usd: Fraction = Fraction(25, 100),
+        max_per_ip_24h: int = 5,
+        now_epoch: Optional[int] = None,
+    ) -> dict[str, Any]:
+        """Issue an IP-rate-limited $0.25 capped emp_trial_* sandbox key."""
+        import time as _time
+
+        epoch = int(now_epoch if now_epoch is not None else _time.time())
+        window_start = epoch - 86400
+        ip_norm = (client_ip or "unknown").strip().lower()
+        ip_hash = hmac.new(self._hmac_key, ip_norm.encode("utf-8"), hashlib.sha256).hexdigest()
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM sandbox_issuances WHERE client_ip_hash = ? AND issued_at_epoch >= ?",
+                (ip_hash, window_start),
+            ).fetchone()
+            recent_cnt = int(row["cnt"]) if row else 0
+            if recent_cnt >= max(1, int(max_per_ip_24h)):
+                return {
+                    "ok": False,
+                    "error": "sandbox_rate_limit_exceeded",
+                    "limit_per_24h": int(max_per_ip_24h),
+                    "used_in_window": recent_cnt,
+                }
+        minted = self.issue_prepaid_key(
+            owner_label=owner_label,
+            deposit_usd=deposit_usd,
+            rail="sandbox_trial",
+            payment_ref=f"sandbox:{ip_hash[:12]}:{epoch}",
+            key_prefix="emp_trial_",
+            debit_account="sandbox_trial_subsidy",
+        )
+        with closing(self._connect()) as conn:
+            conn.execute(
+                """
+                INSERT INTO sandbox_issuances(client_ip_hash, api_key_hash, issued_at_epoch, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (ip_hash, minted["key_hash"], epoch, utc_now()),
+            )
+            conn.commit()
+        minted["remaining_issuances_24h"] = max(0, int(max_per_ip_24h) - (recent_cnt + 1))
+        return minted
+
+    def record_contingency_engagement(
+        self,
+        *,
+        domain: str,
+        contact_name: str,
+        contact_email: str,
+        company_name: str,
+        detected_cloud: str,
+        contingency_bps: int = 4000,
+        monthly_egress_gb: Optional[int] = None,
+        monthly_cloud_bill_usd: Optional[int] = None,
+        evidence_sha256: str = "",
+    ) -> dict[str, Any]:
+        """Persist a signed SHA-256 zero-upfront contingency engagement in SQLite WAL."""
+        engagement_id = "eng_" + secrets.token_hex(10)
+        now = utc_now()
+        agreement_doc = {
+            "engagement_id": engagement_id,
+            "domain": domain,
+            "contact_name": contact_name,
+            "contact_email": contact_email,
+            "company_name": company_name,
+            "detected_cloud": detected_cloud,
+            "contingency_bps": int(contingency_bps),
+            "upfront_fee_usd": 0,
+            "monthly_egress_gb": monthly_egress_gb,
+            "monthly_cloud_bill_usd": monthly_cloud_bill_usd,
+            "evidence_sha256": evidence_sha256,
+            "signed_at_utc": now,
+        }
+        agreement_sha = hashlib.sha256(canonical_json_bytes(agreement_doc)).hexdigest()
+        sig_hmac = hmac.new(self._hmac_key, agreement_sha.encode("ascii"), hashlib.sha256).hexdigest()
+        with closing(self._connect()) as conn:
+            conn.execute(
+                """
+                INSERT INTO contingency_engagements(
+                    engagement_id, domain, contact_name, contact_email, company_name,
+                    detected_cloud, contingency_bps, monthly_egress_gb, monthly_cloud_bill_usd,
+                    evidence_sha256, agreement_sha256, signature_hmac, status, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'signed', ?)
+                """,
+                (
+                    engagement_id,
+                    domain,
+                    contact_name,
+                    contact_email,
+                    company_name,
+                    detected_cloud,
+                    int(contingency_bps),
+                    monthly_egress_gb,
+                    monthly_cloud_bill_usd,
+                    evidence_sha256,
+                    agreement_sha,
+                    sig_hmac,
+                    now,
+                ),
+            )
+            conn.commit()
+        return {
+            "ok": True,
+            "engagement_id": engagement_id,
+            "domain": domain,
+            "company_name": company_name,
+            "detected_cloud": detected_cloud,
+            "upfront_fee_usd": 0,
+            "contingency_bps": int(contingency_bps),
+            "contingency_fee_pct": round(int(contingency_bps) / 100.0, 2),
+            "evidence_sha256": evidence_sha256,
+            "agreement_sha256": agreement_sha,
+            "signature_hmac": sig_hmac,
+            "status": "signed",
+            "signed_at_utc": now,
+        }
+
+    def get_contingency_engagement(self, engagement_id: str) -> Optional[dict[str, Any]]:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM contingency_engagements WHERE engagement_id = ?",
+                ((engagement_id or "").strip(),),
+            ).fetchone()
+        return dict(row) if row else None
 
     def get_key_status(self, api_key: str) -> Optional[dict[str, Any]]:
         key_hash = hashlib.sha256((api_key or "").strip().encode("ascii")).hexdigest()

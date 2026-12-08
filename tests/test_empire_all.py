@@ -9,6 +9,7 @@ import tempfile
 import threading
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from fractions import Fraction
 from http.server import ThreadingHTTPServer
@@ -521,6 +522,327 @@ class TestComputeEmpireAll(unittest.TestCase):
         srv_json = json.loads((repo_root / "server.json").read_text(encoding="utf-8"))
         remote_urls = [r["url"] for r in srv_json.get("remotes") or []]
         self.assertIn("https://empire.fastmesh.dev/mcp", remote_urls)
+        for token in ("/v1/keys/sandbox", "/v1/keys/mint-x402", "/v1/egress-proxy", "/audit/", "/coop/install.sh", "/v1/warrant/apply"):
+            self.assertIn(token, portal_raw)
+
+    def test_09_multi_provider_cheapest_arbitrage_and_429_5xx_failover(self) -> None:
+        from core_cost_crusher.cost_collapse_engine import LiveUpstreamLLMExecutor
+
+        calls: list[tuple[str, str]] = []
+
+        def fake_post(url: str, *, method: str = "POST", headers=None, payload=None, timeout: float = 10.0) -> dict:
+            calls.append((url, str((payload or {}).get("model") or "")))
+            if "api.groq.com" in url:
+                return {"ok": False, "status": 429, "data": {"error": "rate_limited"}}
+            if "api.siliconflow.cn" in url:
+                return {"ok": False, "status": 503, "data": {"error": "service_unavailable"}}
+            if "generativelanguage.googleapis.com" in url:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "data": {
+                        "model": "gemini-2.5-flash",
+                        "choices": [{"message": {"content": "FAILOVER_OK"}}],
+                        "usage": {"prompt_tokens": 120, "completion_tokens": 40},
+                    },
+                }
+            return {"ok": False, "status": 500, "data": None}
+
+        with tempfile.TemporaryDirectory() as td:
+            sec = Path(td) / "upstream_llm.secret"
+            sec.write_text(
+                "GEMINI_API_KEY=test_gem_tok\n"
+                "GROQ_API_KEY=test_groq_tok\n"
+                "SILICONFLOW_API_KEY=test_sf_tok\n"
+                "OPENROUTER_API_KEY=test_or_tok\n",
+                encoding="utf-8",
+            )
+            ex = LiveUpstreamLLMExecutor(
+                secret_file_paths=(sec,),
+                vault_db_path=Path(td) / "no_vault.db",
+                http_post_json=fake_post,
+                cooldown_sec=60.0,
+            )
+            provs = ex.configured_providers()
+            # Cheapest-cost-first ordering: groq ($0.05/$0.08) < siliconflow ($0.10/$0.20) < gemini ($0.15/$0.60) < openrouter ($0.27/$1.10)
+            self.assertEqual(provs[:4], ["groq", "siliconflow", "gemini_openai", "openrouter"])
+
+            res1 = ex(prompt="Test failover", model="anthropic/claude-sonnet-4.6")
+            self.assertTrue(res1["ok"])
+            self.assertEqual(res1["provider"], "gemini_openai")
+            self.assertEqual(res1["output"], "FAILOVER_OK")
+            self.assertEqual(res1["failover_attempts"], 2)
+            self.assertEqual(res1["providers_tried"], ["groq", "siliconflow", "gemini_openai"])
+
+            # Next call skips cooled-down 429/503 providers and routes straight to healthy cheapest (gemini_openai)
+            calls.clear()
+            res2 = ex(prompt="Second call during cooldown", model="anthropic/claude-sonnet-4.6")
+            self.assertTrue(res2["ok"])
+            self.assertEqual(res2["provider"], "gemini_openai")
+            self.assertEqual(res2["failover_attempts"], 0)
+            self.assertEqual(len(calls), 1)
+
+    def test_10_zero_egress_proxy_hit_miss_ssrf_sandbox_x402_audit_and_engine4(self) -> None:
+        from engine1_prepaid_blackhole_gateway.prepaid_gateway_server import (
+            ERC20_TRANSFER_TOPIC,
+            X402_PAY_TO,
+            X402_USDC_CONTRACT,
+            ReuseThreadingHTTPServer,
+        )
+
+        upstream_fetches = 0
+        sample_blob = b"S3_ZERO_EGRESS_PAYLOAD_" * 4096  # ~94 KB payload
+
+        def fake_fetch(url: str, **kwargs):
+            nonlocal upstream_fetches
+            upstream_fetches += 1
+            return 200, {"content-type": "application/octet-stream"}, sample_blob, hashlib.sha256(sample_blob).hexdigest()
+
+        tx_valid = "0x" + "1" * 64
+        tx_wrong_dest = "0x" + "2" * 64
+        pay_to_topic = "0x" + ("0" * 24) + X402_PAY_TO.lower().removeprefix("0x")
+
+        def fake_base_rpc(url: str, *, method: str = "POST", headers=None, payload=None, timeout: float = 10.0) -> dict:
+            tx = str(((payload or {}).get("params") or [""])[0]).lower()
+            if tx == tx_valid:
+                return {
+                    "ok": True,
+                    "status": 200,
+                    "data": {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "result": {
+                            "status": "0x1",
+                            "logs": [
+                                {
+                                    "address": X402_USDC_CONTRACT,
+                                    "topics": [ERC20_TRANSFER_TOPIC, "0x" + "0" * 64, pay_to_topic],
+                                    "data": hex(5_250_000),  # $5.25 USDC (6 decimals)
+                                }
+                            ],
+                        },
+                    },
+                }
+            if tx == tx_wrong_dest:
+                return {"ok": True, "status": 200, "data": {"result": {"status": "0x1", "logs": []}}}
+            return {"ok": True, "status": 200, "data": {"result": None}}
+
+        with tempfile.TemporaryDirectory() as td:
+            ev_dir = Path(td) / "evidence"
+            audits_dir = ev_dir / "audits"
+            audits_dir.mkdir(parents=True, exist_ok=True)
+            (audits_dir / "apify.com.json").write_text(
+                json.dumps(
+                    {
+                        "domain": "apify.com",
+                        "measured_at_utc": "2026-12-08T12:00:00Z",
+                        "detected_cloud": "aws_s3_cloudfront",
+                        "egress_tax_exposed": True,
+                        "tranco_rank": 12000,
+                        "exposed_hosts": ["apify.com", "cdn.apify.com"],
+                        "cnames": ["d12345.cloudfront.net"],
+                        "header_evidence": {"via": "1.1 abc.cloudfront.net", "x-amz-cf-id": "test-cf-id"},
+                        "evidence_sha256": "a" * 64,
+                        "published_egress_rate_per_gb": 0.09,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            svc = EmpireGatewayService(
+                data_dir=Path(td) / "state",
+                evidence_dir=ev_dir,
+                upstream_executor=lambda prompt, model: {"ok": True, "output": f"ok:{model}"},
+                base_rpc_post=fake_base_rpc,
+                egress_fetch_fn=fake_fetch,
+                sandbox_max_per_ip_24h=2,
+            )
+            srv = ReuseThreadingHTTPServer(("127.0.0.1", 0), make_handler(svc))
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            try:
+                base = f"http://127.0.0.1:{port}"
+
+                # 1) POST /v1/keys/sandbox -> mints emp_trial_* ($0.25) and enforces IP rate limit
+                sb_keys: list[str] = []
+                for _ in range(2):
+                    req = urllib.request.Request(
+                        f"{base}/v1/keys/sandbox",
+                        data=b"{}",
+                        headers={"Content-Type": "application/json", "X-Forwarded-For": "203.0.113.10"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(req) as r:
+                        self.assertEqual(r.status, 200)
+                        d = json.loads(r.read().decode("utf-8"))
+                    self.assertTrue(d["ok"])
+                    self.assertTrue(d["api_key"].startswith("emp_trial_"))
+                    self.assertEqual(d["balance_usd"], "0.250000")
+                    sb_keys.append(d["api_key"])
+                # 3rd sandbox call from same IP -> 429 rate limited
+                req3 = urllib.request.Request(
+                    f"{base}/v1/keys/sandbox",
+                    data=b"{}",
+                    headers={"Content-Type": "application/json", "X-Forwarded-For": "203.0.113.10"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(req3)
+                self.assertEqual(ctx.exception.code, 429)
+                ctx.exception.close()
+
+                trial_key = sb_keys[0]
+
+                # 2) Real V5-083 zero-egress proxy MISS -> HIT + SSRF fail-closed
+                # Reject SSRF metadata IP with 400 & $0 charge
+                bal_before_ssrf = svc.ledger.get_key_status(trial_key)["remaining_fraction"]
+                ssrf_req = urllib.request.Request(
+                    f"{base}/v1/egress-proxy/fetch",
+                    data=json.dumps({"url": "http://169.254.169.254/latest/meta-data"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Authorization": f"Bearer {trial_key}"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(ssrf_req)
+                self.assertEqual(ctx.exception.code, 400)
+                ctx.exception.close()
+                self.assertEqual(svc.ledger.get_key_status(trial_key)["remaining_fraction"], bal_before_ssrf)
+
+                # First fetch -> MISS (fetches upstream once)
+                pub_url = "https://1.1.1.1/assets/demo.bin"
+                ep_req1 = urllib.request.Request(
+                    f"{base}/v1/egress-proxy/fetch",
+                    data=json.dumps({"url": pub_url, "include_body": False}).encode("utf-8"),
+                    headers={"Content-Type": "application/json", "Authorization": f"Bearer {trial_key}"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(ep_req1) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(r.headers.get("X-Empire-Egress-Cache"), "MISS")
+                    self.assertEqual(int(r.headers.get("X-Empire-Bytes-Served")), len(sample_blob))
+                    self.assertTrue(r.headers.get("X-Empire-AWS-Saved-USD"))
+                    d1 = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(d1["cache_status"], "MISS")
+                self.assertEqual(d1["upstream_bytes_fetched"], len(sample_blob))
+                self.assertEqual(upstream_fetches, 1)
+
+                # Second fetch -> HIT ($0 upstream egress, 0 upstream fetch!)
+                with urllib.request.urlopen(ep_req1) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(r.headers.get("X-Empire-Egress-Cache"), "HIT")
+                    self.assertEqual(int(r.headers.get("X-Empire-Upstream-Bytes")), 0)
+                    d2 = json.loads(r.read().decode("utf-8"))
+                self.assertEqual(d2["cache_status"], "HIT")
+                self.assertEqual(d2["upstream_bytes_fetched"], 0)
+                self.assertEqual(d2["clearing"]["actual_cogs_usd"], "0.000000")
+                self.assertEqual(upstream_fetches, 1)
+
+                # GET /v1/egress-proxy?url=... streams exact raw cached bytes on HIT
+                get_ep = urllib.request.Request(
+                    f"{base}/v1/egress-proxy?url={urllib.parse.quote(pub_url, safe='')}",
+                    headers={"Authorization": f"Bearer {trial_key}"},
+                )
+                with urllib.request.urlopen(get_ep) as r:
+                    self.assertEqual(r.status, 200)
+                    self.assertEqual(r.headers.get("X-Empire-Egress-Cache"), "HIT")
+                    self.assertEqual(r.read(), sample_blob)
+                self.assertEqual(upstream_fetches, 1)
+
+                # 3) POST /v1/keys/mint-x402 validation, exact Fraction mint & replay rejection (409)
+                bad_tx = urllib.request.Request(
+                    f"{base}/v1/keys/mint-x402",
+                    data=json.dumps({"tx_hash": "not-a-tx", "label": "bad"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(bad_tx)
+                self.assertEqual(ctx.exception.code, 400)
+                ctx.exception.close()
+
+                ok_tx = urllib.request.Request(
+                    f"{base}/v1/keys/mint-x402",
+                    data=json.dumps({"tx_hash": tx_valid, "label": "whale_x402"}).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(ok_tx) as r:
+                    self.assertEqual(r.status, 200)
+                    minted = json.loads(r.read().decode("utf-8"))
+                self.assertTrue(minted["ok"])
+                self.assertTrue(minted["api_key"].startswith("emp_live_"))
+                self.assertEqual(minted["balance_usd"], "5.250000")
+
+                # Replay of same tx_hash MUST be rejected with 409
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(ok_tx)
+                self.assertEqual(ctx.exception.code, 409)
+                ctx.exception.close()
+
+                # 4) GET /audit/apify.com (<50KB HTML) + POST /v1/contingency/engage
+                with urllib.request.urlopen(f"{base}/audit/apify.com") as r:
+                    self.assertEqual(r.status, 200)
+                    audit_html = r.read().decode("utf-8")
+                self.assertLess(len(audit_html.encode("utf-8")), 50_000)
+                self.assertIn("apify.com", audit_html)
+                self.assertIn("d12345.cloudfront.net", audit_html)
+                self.assertIn("cloudflare_r2_bucket", audit_html)
+
+                eng_req = urllib.request.Request(
+                    f"{base}/v1/contingency/engage",
+                    data=json.dumps(
+                        {
+                            "domain": "apify.com",
+                            "contact_name": "Jane Infra",
+                            "contact_email": "cto@apify.com",
+                            "company_name": "Apify",
+                            "detected_cloud": "aws_s3_cloudfront",
+                            "contingency_bps": 4000,
+                            "monthly_egress_gb": 150000,
+                            "evidence_sha256": "a" * 64,
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(eng_req) as r:
+                    self.assertEqual(r.status, 200)
+                    eng = json.loads(r.read().decode("utf-8"))
+                self.assertTrue(eng["ok"])
+                self.assertEqual(eng["upfront_fee_usd"], 0)
+                self.assertEqual(eng["contingency_fee_pct"], 40.0)
+                self.assertIsNotNone(svc.ledger.get_contingency_engagement(eng["engagement_id"]))
+
+                # 5) Mounted Engine 4 live HTTP routes (/coop/install.sh, /v1/coop/*, /v1/warrant/*)
+                with urllib.request.urlopen(f"{base}/coop/install.sh") as r:
+                    self.assertEqual(r.status, 200)
+                    sh_txt = r.read().decode("utf-8")
+                self.assertTrue(sh_txt.startswith("#!/usr/bin/env bash"))
+
+                w_req = urllib.request.Request(
+                    f"{base}/v1/warrant/apply",
+                    data=json.dumps(
+                        {
+                            "beneficiary": "edge_agent_team",
+                            "pledged_endpoint": "https://1.1.1.1/mcp",
+                            "credit_limit_usd": "500",
+                            "royalty_bps": 2500,
+                        }
+                    ).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(w_req) as r:
+                    self.assertEqual(r.status, 200)
+                    w_out = json.loads(r.read().decode("utf-8"))
+                self.assertTrue(w_out["ok"])
+                self.assertTrue(w_out["api_key"].startswith("emp_warrant_"))
+
+                self.assertTrue(svc.ledger.verify_conservation()["ok"])
+            finally:
+                srv.shutdown()
+                srv.server_close()
 
 
 if __name__ == "__main__":

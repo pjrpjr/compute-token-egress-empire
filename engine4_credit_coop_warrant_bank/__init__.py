@@ -15,6 +15,14 @@ from .credit_coop_originator import (
     screen_compliance_and_zero_credentials,
     verify_canary_integrity,
 )
+from .live_api import (
+    handle_coop_canary_submit,
+    handle_coop_register,
+    handle_warrant_apply,
+    handle_warrant_killswitch,
+    handle_warrant_settle,
+    render_coop_install_sh,
+)
 
 __all__ = [
     "BlindCoopPodScheduler",
@@ -26,7 +34,13 @@ __all__ = [
     "fetch_github_startup_cohorts",
     "fetch_hn_credit_cohorts",
     "fetch_sec_form_d_cohorts",
+    "handle_coop_canary_submit",
+    "handle_coop_register",
+    "handle_warrant_apply",
+    "handle_warrant_killswitch",
+    "handle_warrant_settle",
     "parse_sec_form_d_xml",
+    "render_coop_install_sh",
     "screen_compliance_and_zero_credentials",
     "verify_canary_integrity",
 ]

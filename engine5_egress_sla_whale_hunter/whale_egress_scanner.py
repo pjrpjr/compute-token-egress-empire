@@ -653,3 +653,190 @@ def scan_whale_domains(
     }
     out["evidence_sha256"] = sha256_hex(canonical_json_bytes(out))
     return out
+
+
+def build_whale_audit_dossier(
+    whale_probe: Mapping[str, Any],
+    *,
+    sla_claim: Optional[Mapping[str, Any]] = None,
+    base_public_url: str = "https://empire.fastmesh.dev",
+    contingency_fee_pct: int = 40,
+) -> dict[str, Any]:
+    """Generate a live structured per-whale audit dossier for `evidence/audits/<domain>.json` & `/audit/<domain>`.
+
+    Strictly TG-032 compliant: reports live DNS/HTTPS witness hashes, published unit-rate Terraform/R2 patches,
+    and verified RFC-3161 SLA witness when present; keeps undisclosed customer billing fields strictly `None`.
+    """
+    domain = _extract_host(str(whale_probe.get("domain") or ""))
+    if not domain:
+        return {"ok": False, "error": "invalid_domain"}
+
+    detected_cloud = str(whale_probe.get("detected_cloud") or "other_or_cloudflare")
+    exposed_hosts = list(whale_probe.get("exposed_hosts") or [])
+    cnames = list(whale_probe.get("cnames") or [])
+    header_ev = dict(whale_probe.get("header_evidence") or {})
+    matched_signals = list(whale_probe.get("matched_signals") or [])
+    tranco_rank = whale_probe.get("tranco_rank")
+    egress_exposed = bool(whale_probe.get("egress_tax_exposed"))
+
+    rate_key = detected_cloud if detected_cloud in CLOUD_EGRESS_RATE_CARDS else "aws_s3_cloudfront"
+    published_rate = (
+        float(CLOUD_EGRESS_RATE_CARDS[detected_cloud]["internet_egress_usd_per_gb"])
+        if detected_cloud in CLOUD_EGRESS_RATE_CARDS
+        else None
+    )
+
+    solver = ZeroEgressHypergraphSolver()
+    unit_1tb = solver.analyze_stack(
+        source_cloud=rate_key,
+        target_rail="cloudflare_r2",
+        monthly_egress_gb=1000,
+        monthly_cross_az_gb=0,
+        monthly_nat_gb=0,
+        storage_gb=1000,
+        bucket_or_domain=domain,
+    )
+    scenario_100tb = solver.analyze_stack(
+        source_cloud=rate_key,
+        target_rail="cloudflare_r2",
+        monthly_egress_gb=100_000,
+        monthly_cross_az_gb=0,
+        monthly_nat_gb=0,
+        storage_gb=25_000,
+        bucket_or_domain=domain,
+    )
+
+    sla_summary: Optional[Dict[str, Any]] = None
+    if isinstance(sla_claim, Mapping) and sla_claim.get("ok"):
+        d_core = sla_claim.get("dossier") if isinstance(sla_claim.get("dossier"), Mapping) else {}
+        tsa = sla_claim.get("tsa_receipt") if isinstance(sla_claim.get("tsa_receipt"), Mapping) else {}
+        sla_summary = {
+            "ok": True,
+            "cloud_provider": d_core.get("cloud_provider"),
+            "outage_minutes": d_core.get("outage_minutes"),
+            "availability_pct": d_core.get("availability_pct"),
+            "sla_credit_pct": d_core.get("sla_credit_pct"),
+            "outage_windows_utc": list(d_core.get("outage_windows_utc") or []),
+            "incident_refs": list(d_core.get("incident_refs") or []),
+            "evidence_sha256": str(sla_claim.get("evidence_sha256") or ""),
+            "tsa_verified": bool(sla_claim.get("tsa_verified") or tsa.get("tsa_verified")),
+            "tsa_provider": str(tsa.get("provider") or ""),
+            "tsr_sha256": str(tsa.get("tsr_sha256") or ""),
+            "issued_at_utc": str(tsa.get("issued_at_utc") or ""),
+        }
+
+    base = base_public_url.rstrip("/")
+    patches = unit_1tb.get("patches") or {}
+    dossier: Dict[str, Any] = {
+        "ok": True,
+        "schema_version": "empire-whale-audit-dossier/1.0",
+        "domain": domain,
+        "audit_url": f"{base}/audit/{domain}",
+        "measured_at_utc": str(whale_probe.get("measured_at_utc") or utc_now()),
+        "generated_at_utc": utc_now(),
+        "tranco_rank": tranco_rank,
+        "source_feeds": list(whale_probe.get("source_feeds") or []),
+        "detected_cloud": detected_cloud,
+        "egress_tax_exposed": egress_exposed,
+        "exposed_hosts": exposed_hosts,
+        "exposed_surface_count": len(exposed_hosts),
+        "cnames": cnames,
+        "matched_signals": matched_signals,
+        "http_status": whale_probe.get("http_status"),
+        "header_evidence": header_ev,
+        "evidence_sha256": str(whale_probe.get("evidence_sha256") or ""),
+        "published_egress_rate_per_gb": published_rate,
+        "disclosed_monthly_egress_gb": None,
+        "disclosed_annual_savings_usd": None,
+        "egress_migration_1tb_unit": {
+            "source_cloud": unit_1tb["source_cloud"],
+            "target_rail": unit_1tb["target_rail"],
+            "monthly_egress_gb": 1000,
+            "incumbent_monthly_usd": unit_1tb["incumbent_monthly_usd"],
+            "collapsed_monthly_usd": unit_1tb["collapsed_monthly_usd"],
+            "monthly_savings_usd": unit_1tb["monthly_savings_usd"],
+            "annual_savings_usd": unit_1tb["annual_savings_usd"],
+            "egress_collapse_pct": unit_1tb["egress_collapse_pct"],
+            "rate_sources": unit_1tb["rate_sources"],
+        },
+        "egress_migration_100tb_scenario": {
+            "note": "Published retail rate-card illustration at 100 TB/mo egress (actual company traffic undisclosed)",
+            "monthly_egress_gb": 100_000,
+            "incumbent_monthly_usd": scenario_100tb["incumbent_monthly_usd"],
+            "collapsed_monthly_usd": scenario_100tb["collapsed_monthly_usd"],
+            "monthly_savings_usd": scenario_100tb["monthly_savings_usd"],
+            "annual_savings_usd": scenario_100tb["annual_savings_usd"],
+            "egress_collapse_pct": scenario_100tb["egress_collapse_pct"],
+        },
+        "terraform_hcl_patch": str(patches.get("terraform_hcl") or ""),
+        "rclone_migration_cmd": str(patches.get("rclone_migration_cmd") or ""),
+        "envoy_route_config": patches.get("envoy_route_config") or {},
+        "sla_witness": sla_summary,
+        "contingency_terms": {
+            "upfront_fee_usd": 0,
+            "fixed_retainer_usd": 0,
+            "contingency_fee_pct": int(contingency_fee_pct),
+            "engage_endpoint": f"{base}/v1/contingency/engage",
+            "egress_proxy_endpoint": f"{base}/v1/egress-proxy/fetch",
+            "sandbox_key_endpoint": f"{base}/v1/keys/sandbox",
+            "x402_terraform_mcp": "https://bazaar.fastmesh.dev/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp",
+            "x402_sla_mcp": "https://bazaar.fastmesh.dev/x402/cards/empire_cloud_sla_refund_witness_v1/mcp",
+            "base_usdc_pay_to": "0x3A12566500467fa34987BB54791E450680Aa4d7B",
+        },
+    }
+    dossier["dossier_sha256"] = sha256_hex(canonical_json_bytes(dossier))
+    return dossier
+
+
+def write_whale_audit_dossiers(
+    whales: Sequence[Mapping[str, Any]],
+    *,
+    audits_dir: str | Path,
+    sla_witness_by_domain: Optional[Mapping[str, Mapping[str, Any]]] = None,
+    base_public_url: str = "https://empire.fastmesh.dev",
+) -> dict[str, Any]:
+    """Persist per-whale `evidence/audits/<domain>.json` dossiers and `_index.json` safely."""
+    out_dir = Path(audits_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    witness_map = {str(k).lower(): v for k, v in (sla_witness_by_domain or {}).items()}
+    written: List[Dict[str, Any]] = []
+    seen: set[str] = set()
+
+    for whale in whales:
+        dom = _extract_host(str(whale.get("domain") or ""))
+        if not dom or dom in seen:
+            continue
+        seen.add(dom)
+        dossier = build_whale_audit_dossier(
+            whale,
+            sla_claim=witness_map.get(dom),
+            base_public_url=base_public_url,
+        )
+        if not dossier.get("ok"):
+            continue
+        target_path = out_dir / f"{dom}.json"
+        target_path.write_text(json.dumps(dossier, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        written.append(
+            {
+                "domain": dom,
+                "tranco_rank": dossier.get("tranco_rank"),
+                "detected_cloud": dossier.get("detected_cloud"),
+                "exposed_hosts": dossier.get("exposed_hosts"),
+                "has_sla_witness": bool(dossier.get("sla_witness")),
+                "tsa_verified": bool((dossier.get("sla_witness") or {}).get("tsa_verified")),
+                "audit_url": dossier.get("audit_url"),
+                "dossier_sha256": dossier.get("dossier_sha256"),
+            }
+        )
+
+    index_doc = {
+        "ok": True,
+        "generated_at_utc": utc_now(),
+        "base_public_url": base_public_url.rstrip("/"),
+        "dossier_count": len(written),
+        "tsa_verified_count": sum(1 for w in written if w["tsa_verified"]),
+        "dossiers": written,
+    }
+    index_doc["index_sha256"] = sha256_hex(canonical_json_bytes(index_doc))
+    (out_dir / "_index.json").write_text(json.dumps(index_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return index_doc

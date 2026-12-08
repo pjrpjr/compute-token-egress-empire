@@ -41,6 +41,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 from fractions import Fraction
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,6 +62,15 @@ from core_cost_crusher.cost_collapse_engine import (  # noqa: E402
 )
 from core_cost_crusher.exact_ledger import ExactEmpireLedger, usd_str  # noqa: E402
 from core_cost_crusher.net_guard import utc_now  # noqa: E402
+from engine2_depin_emission_harvester.real_bittensor_axon import (  # noqa: E402
+    RealBittensorAxonService,
+    ReuseThreadingHTTPServer,
+    build_signed_dendrite_headers,
+    make_axon_handler,
+)
+from engine2_depin_emission_harvester.subtensor_wallet_bridge import (  # noqa: E402
+    BittensorSS58Wallet,
+)
 
 DEFAULT_SUBNET_ID = {subnet_id!r}
 DEFAULT_HOTKEY = {wallet_hotkey!r}
@@ -230,30 +240,59 @@ def run_self_test() -> Dict[str, Any]:
         )
         # 3) ExactEmpireLedger double-entry conservation check
         cons = rt.ledger.verify_conservation()
-        # 4) Ephemeral Axon HTTP /health & /axon/inference smoke verification
-        srv = ThreadingHTTPServer(("127.0.0.1", 0), _make_axon_handler(rt))
+        # 4) Ephemeral REAL Bittensor Axon HTTP /axon/health, /TextPrompting Synapse + replay rejection smoke check
+        axon_svc = RealBittensorAxonService(state_dir=Path(td) / "axon_state", subnet_name=rt.subnet_id)
+        dendrite_wallet = BittensorSS58Wallet(Path(td) / "dendrite_wallet.json")
+        srv = ReuseThreadingHTTPServer(("127.0.0.1", 0), make_axon_handler(axon_svc))
         port = srv.server_address[1]
         th = threading.Thread(target=srv.serve_forever, daemon=True)
         th.start()
         http_health_ok = False
         http_infer_ok = False
+        replay_rejected_ok = False
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{{port}}/health", timeout=5) as r:
+            with urllib.request.urlopen(f"http://127.0.0.1:{{port}}/axon/health", timeout=5) as r:
                 h_data = json.loads(r.read().decode("utf-8"))
                 http_health_ok = (r.status == 200) and bool(h_data.get("ok"))
+            body_bytes = json.dumps({{
+                "prompt": "vendor: cloudflare; tier: zero_egress",
+                "task_kind": "deterministic_kv_extract",
+                "response_format": "json_kv",
+            }}).encode("utf-8")
+            hdrs = build_signed_dendrite_headers(
+                dendrite_wallet=dendrite_wallet,
+                axon_hotkey=axon_svc.wallet.hotkey_ss58,
+                body_bytes=body_bytes,
+                synapse_name="TextPrompting",
+            )
             req = urllib.request.Request(
-                f"http://127.0.0.1:{{port}}/axon/inference",
-                data=json.dumps({{
-                    "prompt": "vendor: cloudflare; tier: zero_egress",
-                    "task_kind": "deterministic_kv_extract",
-                    "response_format": "json_kv",
-                }}).encode("utf-8"),
-                headers={{"Content-Type": "application/json"}},
+                f"http://127.0.0.1:{{port}}/TextPrompting",
+                data=body_bytes,
+                headers=hdrs,
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=5) as r2:
                 inf_data = json.loads(r2.read().decode("utf-8"))
-                http_infer_ok = (r2.status == 200) and bool(inf_data.get("ok")) and inf_data.get("actual_cogs_usd") == "0.000000"
+                crusher = inf_data.get("empire_cost_crusher") or {{}}
+                http_infer_ok = (
+                    (r2.status == 200)
+                    and bool(inf_data.get("ok"))
+                    and crusher.get("actual_cogs_usd") == "0.000000"
+                    and bool(inf_data.get("dendrite", {{}}).get("ed25519_verified"))
+                )
+            # Replaying exact same nonce must be rejected with HTTP 409
+            req_replay = urllib.request.Request(
+                f"http://127.0.0.1:{{port}}/TextPrompting",
+                data=body_bytes,
+                headers=hdrs,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req_replay, timeout=5):
+                    replay_rejected_ok = False
+            except urllib.error.HTTPError as exc:
+                replay_rejected_ok = (int(exc.code) == 409)
+                exc.close()
         finally:
             srv.shutdown()
             srv.server_close()
@@ -264,14 +303,15 @@ def run_self_test() -> Dict[str, Any]:
             "semantic_cache_zero_cogs": bool(cache_res.get("ok")) and bool(cache_res.get("cache_hit")) and cache_res.get("actual_cogs_usd") == "0.000000",
             "ledger_conservation_exact_zero": bool(cons.get("ok")) and cons.get("net_sum_exact") == "0",
             "axon_http_health_200": http_health_ok,
-            "axon_http_inference_200": http_infer_ok,
+            "axon_http_synapse_200": http_infer_ok,
+            "axon_nonce_replay_409": replay_rejected_ok,
         }}
         return {{
             "ok": all(checks.values()),
             "mode": "self_test",
             "checked_at_utc": utc_now(),
             "subnet": rt.subnet_id,
-            "hotkey": rt.wallet_hotkey,
+            "hotkey": axon_svc.wallet.hotkey_ss58,
             "checks": checks,
             "target_snapshot": cfg.get("live_subnet_snapshot"),
         }}
@@ -281,15 +321,15 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=f"Empire Cost-Crushed DePIN Miner ({{DEFAULT_SUBNET_ID}})")
     ap.add_argument("--dry-run", action="store_true", help="Run full self-test without binding public Axon")
     ap.add_argument("--self-test", action="store_true", help="Run full self-test and exit")
-    ap.add_argument("--serve", action="store_true", help="Start live HTTP Axon inference server")
+    ap.add_argument("--serve", action="store_true", help="Start live Bittensor-protocol HTTP Axon server")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", type=int, default=int(os.environ.get("AXON_PORT", str(DEFAULT_AXON_PORT))))
     ap.add_argument("--state-dir", default=str(_HERE / "state"))
     args = ap.parse_args()
 
     if args.serve and not (args.dry_run or args.self_test):
-        rt = CostCrushedMinerRuntime(state_dir=Path(args.state_dir))
-        srv = ThreadingHTTPServer((args.host, args.port), _make_axon_handler(rt))
+        axon_svc = RealBittensorAxonService(state_dir=Path(args.state_dir), subnet_name=DEFAULT_SUBNET_ID)
+        srv = ReuseThreadingHTTPServer((args.host, args.port), make_axon_handler(axon_svc))
         try:
             srv.serve_forever()
         except KeyboardInterrupt:

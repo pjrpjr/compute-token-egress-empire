@@ -1,16 +1,38 @@
 """引擎三：全球云/大模型宕机、降价与 TTC 失血金融做空雷达 (`engine3_outage_ttc_short_alpha`)."""
 from .outage_ttc_radar import (
     CLOUD_STATUS_FEEDS,
+    HYPERLIQUID_COMPUTE_AI_PERPS,
+    HYPERLIQUID_INFO_URL,
+    KALSHI_EVENTS_URL,
     LLM_PROBE_ENDPOINTS,
+    POLYMARKET_AI_EVENTS_URL,
+    POLYMARKET_CLOB_BOOK_URL,
+    POLYMARKET_MARKETS_URL,
+    POLYMARKET_TECH_EVENTS_URL,
     TTC_PUBLIC_TARGETS,
+    correlate_tradable_alpha_signals,
+    fetch_hyperliquid_ai_depin_perps,
+    fetch_kalshi_ai_tech_markets,
+    fetch_polymarket_ai_compute_markets,
     measure_ttc_amplification,
     run_outage_ttc_sweep,
 )
 
 __all__ = [
     "CLOUD_STATUS_FEEDS",
+    "HYPERLIQUID_COMPUTE_AI_PERPS",
+    "HYPERLIQUID_INFO_URL",
+    "KALSHI_EVENTS_URL",
     "LLM_PROBE_ENDPOINTS",
+    "POLYMARKET_AI_EVENTS_URL",
+    "POLYMARKET_CLOB_BOOK_URL",
+    "POLYMARKET_MARKETS_URL",
+    "POLYMARKET_TECH_EVENTS_URL",
     "TTC_PUBLIC_TARGETS",
+    "correlate_tradable_alpha_signals",
+    "fetch_hyperliquid_ai_depin_perps",
+    "fetch_kalshi_ai_tech_markets",
+    "fetch_polymarket_ai_compute_markets",
     "measure_ttc_amplification",
     "run_outage_ttc_sweep",
 ]

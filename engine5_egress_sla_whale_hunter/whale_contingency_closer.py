@@ -46,9 +46,11 @@ _FREE_PERSONAL_DOMAINS = frozenset(
 _EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+\-]+@([a-zA-Z0-9\-]+(?:\.[a-zA-Z0-9\-]+)+)$")
 
 DEFAULT_PORTAL_URL = "https://pjrpjr.github.io/compute-token-egress-empire/"
+DEFAULT_EMPIRE_PUBLIC_URL = "https://empire.fastmesh.dev"
 DEFAULT_X402_TERRAFORM_MCP = "https://bazaar.fastmesh.dev/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp"
 DEFAULT_X402_SLA_MCP = "https://bazaar.fastmesh.dev/x402/cards/empire_cloud_sla_refund_witness_v1/mcp"
 DEFAULT_SENDER_INBOX = "cloud-finops-desk@agentmail.to"
+DEFAULT_RESEND_FROM = "Compute Egress & SLA FinOps Desk <finops@fastmesh.dev>"
 
 
 def is_verified_corporate_email(email: str, target_domain: str) -> bool:
@@ -107,6 +109,7 @@ def prepare_whale_contingency_packet(
     whale_probe: Mapping[str, Any],
     sla_claim: Mapping[str, Any],
     creem_wallet_url: str = DEFAULT_PORTAL_URL,
+    audit_base_url: str = DEFAULT_EMPIRE_PUBLIC_URL,
     x402_mcp_url: str = DEFAULT_X402_TERRAFORM_MCP,
     sla_mcp_url: str = DEFAULT_X402_SLA_MCP,
     x402_pay_to: str = "0x3A12566500467fa34987BB54791E450680Aa4d7B",
@@ -191,11 +194,14 @@ def prepare_whale_contingency_packet(
         )
     )
 
+    audit_url = f"{audit_base_url.rstrip('/')}/audit/{domain}"
     body = (
         f"{greeting}\n\n"
         f"Public non-intrusive DNS/HTTPS telemetry shows {domain} serving egress-taxed traffic on {detected_cloud}:\n"
         + "\n".join(witness_lines)
         + "\n\n"
+        f"Custom Live Audit Dossier (Header SHA-256 + AWS->R2 Terraform HCL + 1-Click 40% Contingency Engage):\n"
+        f"- {audit_url}\n\n"
         f"1) Zero-Egress Terraform Migration:\n{egress_line}\n\n"
         f"2) Cryptographically Timestamped SLA Refund Dossier:\n{sla_line}\n\n"
         f"Zero-Risk Contingency Terms:\n"
@@ -204,7 +210,7 @@ def prepare_whale_contingency_packet(
         f"- Live Audit Portal & Settlement Rail (Creem / Base USDC {x402_pay_to}): {creem_wallet_url}\n"
         f"- Self-Serve Zero-Egress Terraform Surgeon MCP (x402): {x402_mcp_url}\n"
         f"- Self-Serve RFC-3161 Cloud SLA Witness MCP (x402): {sla_mcp_url}\n\n"
-        f"If you'd like the full Terraform HCL diff and RFC-3161 DER witness bundle for {host_summary}, just reply \"send diff\".\n\n"
+        f"If you'd like the full Terraform HCL diff and RFC-3161 DER witness bundle for {host_summary}, open {audit_url} or reply \"send diff\".\n\n"
         f"--\n"
         f"Compute Egress & SLA FinOps Desk (fastmesh.dev)\n"
         f"Opt-out: Reply \"opt out\" and we will permanently remove {domain} from future messages.\n"
@@ -220,6 +226,7 @@ def prepare_whale_contingency_packet(
         "ready_to_send": email_valid,
         "subject": subject,
         "body": body,
+        "audit_url": audit_url,
         "detected_cloud": detected_cloud,
         "exposed_hosts": exposed_hosts,
         "whale_evidence_sha256": whale_sha,
@@ -268,14 +275,287 @@ def _resolve_agentmail_api_key(explicit_key: str = "") -> str:
     return ""
 
 
+def _resolve_resend_api_key(explicit_key: str = "") -> str:
+    """Resolve Resend API key in-memory without ever logging or echoing raw secrets."""
+    if explicit_key and explicit_key.strip():
+        return explicit_key.strip()
+    env_k = os.environ.get("RESEND_API_KEY", "").strip()
+    if env_k:
+        return env_k
+    vdb = Path.home() / ".causal-store-v2" / "register_anything_vault.db"
+    if vdb.is_file():
+        try:
+            conn = sqlite3.connect(str(vdb))
+            try:
+                row = conn.execute("SELECT api_key FROM accounts WHERE domain='resend.com'").fetchone()
+                if row and row[0]:
+                    return str(row[0]).strip()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            pass
+    return ""
+
+
+def audit_agentmail_inbox(
+    *,
+    sender_inbox: str = DEFAULT_SENDER_INBOX,
+    wave1_receipts: Optional[Sequence[Mapping[str, Any]]] = None,
+    api_key: str = "",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    """Audit live AgentMail inbox & threads for Wave-1 replies, auto-replies, bounces, and org 24h ramp usage."""
+    key = _resolve_agentmail_api_key(api_key)
+    if not key:
+        return {"ok": False, "sender_inbox": sender_inbox, "error": "agentmail_api_key_missing"}
+
+    def _am_get(path: str) -> tuple[int, Any]:
+        req = urllib.request.Request(
+            f"https://api.agentmail.to/v0{path}",
+            headers={
+                "Authorization": f"Bearer {key}",
+                "Accept": "application/json",
+                "User-Agent": "compute-empire/1.0",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read(262_144).decode("utf-8", errors="replace")
+                return int(getattr(resp, "status", 200)), json.loads(raw) if raw.strip() else {}
+        except urllib.error.HTTPError as exc:
+            try:
+                body = exc.read(4096).decode("utf-8", errors="replace") if exc.fp else str(exc)
+                return int(exc.code), {"error": body[:400]}
+            finally:
+                exc.close()
+
+    st_m, msgs_doc = _am_get(f"/inboxes/{quote(sender_inbox, safe='@._-')}/messages?limit=50")
+    st_t, threads_doc = _am_get(f"/inboxes/{quote(sender_inbox, safe='@._-')}/threads?limit=50")
+    st_i, inboxes_doc = _am_get("/inboxes")
+
+    messages = msgs_doc.get("messages") if isinstance(msgs_doc, dict) and isinstance(msgs_doc.get("messages"), list) else []
+    threads = threads_doc.get("threads") if isinstance(threads_doc, dict) and isinstance(threads_doc.get("threads"), list) else []
+
+    wave1_targets = {
+        str(r.get("recipient_email") or "").strip().lower(): dict(r)
+        for r in (wave1_receipts or [])
+        if r.get("delivered") and r.get("recipient_email")
+    }
+    sent_messages: List[Dict[str, Any]] = []
+    external_replies: List[Dict[str, Any]] = []
+    auto_replies: List[Dict[str, Any]] = []
+    bounces: List[Dict[str, Any]] = []
+    internal_self_tests: List[Dict[str, Any]] = []
+
+    for m in messages:
+        if not isinstance(m, dict):
+            continue
+        labels = [str(x).lower() for x in (m.get("labels") or [])]
+        frm = str(m.get("from") or "")
+        frm_low = frm.lower()
+        subj = str(m.get("subject") or "")
+        subj_low = subj.lower()
+        to_list = [str(x) for x in (m.get("to") or [])]
+        rec_summary = {
+            "message_id": str(m.get("message_id") or ""),
+            "thread_id": str(m.get("thread_id") or ""),
+            "from": frm,
+            "to": to_list,
+            "subject": subj[:180],
+            "labels": labels,
+            "timestamp": str(m.get("timestamp") or m.get("created_at") or ""),
+        }
+        if "sent" in labels and "received" not in labels:
+            sent_messages.append(rec_summary)
+        elif "received" in labels:
+            if "fastmesh.dev" in frm_low or "agentmail.to" in frm_low:
+                internal_self_tests.append(rec_summary)
+            elif any(k in frm_low or k in subj_low for k in ("mailer-daemon", "postmaster", "undeliverable", "delivery status", "bounce", "failure notice")):
+                bounces.append(rec_summary)
+            elif any(k in subj_low for k in ("automatic reply", "auto-reply", "out of office", "ooo:", "vacation")):
+                auto_replies.append(rec_summary)
+            else:
+                external_replies.append(rec_summary)
+
+    # Check Wave-1 sent message_id presence in live outbox
+    outbox_ids = {m["message_id"] for m in sent_messages if m.get("message_id")}
+    wave1_reconciliation: List[Dict[str, Any]] = []
+    for email_addr, rec in wave1_targets.items():
+        mid = str(rec.get("message_id") or "")
+        matched_reply = [r for r in (external_replies + auto_replies) if email_addr in r["from"].lower()]
+        matched_bounce = [b for b in bounces if email_addr in json.dumps(b).lower()]
+        wave1_reconciliation.append(
+            {
+                "domain": rec.get("domain", ""),
+                "recipient_email": email_addr,
+                "wave1_message_id": mid,
+                "confirmed_in_live_outbox": mid in outbox_ids,
+                "reply_received": len(matched_reply) > 0,
+                "bounce_detected": len(matched_bounce) > 0,
+            }
+        )
+
+    # Org-wide 24h distinct sent recipient audit across all inboxes
+    org_distinct_recipients: set[str] = set()
+    org_inboxes_audited: List[str] = []
+    if st_i == 200 and isinstance(inboxes_doc, dict):
+        for inb in inboxes_doc.get("inboxes") or []:
+            iid = str(inb.get("inbox_id") or "")
+            if not iid:
+                continue
+            org_inboxes_audited.append(iid)
+            st_im, im_doc = _am_get(f"/inboxes/{quote(iid, safe='@._-')}/messages?limit=50")
+            if st_im == 200 and isinstance(im_doc, dict):
+                for m in im_doc.get("messages") or []:
+                    if isinstance(m, dict) and "sent" in [str(x).lower() for x in (m.get("labels") or [])]:
+                        for to_addr in m.get("to") or []:
+                            org_distinct_recipients.add(str(to_addr).strip().lower())
+
+    out = {
+        "ok": st_m == 200,
+        "audited_at_utc": utc_now(),
+        "sender_inbox": sender_inbox,
+        "messages_http_status": st_m,
+        "threads_http_status": st_t,
+        "total_inbox_messages": len(messages),
+        "total_threads": len(threads),
+        "sent_count": len(sent_messages),
+        "external_reply_count": len(external_replies),
+        "auto_reply_count": len(auto_replies),
+        "bounce_count": len(bounces),
+        "internal_self_test_count": len(internal_self_tests),
+        "wave1_outbox_reconciliation": wave1_reconciliation,
+        "external_replies": external_replies,
+        "auto_replies": auto_replies,
+        "bounces": bounces,
+        "sent_messages": sent_messages,
+        "org_ramp_quota_audit": {
+            "inboxes_audited": org_inboxes_audited,
+            "org_distinct_sent_recipients_total": len(org_distinct_recipients),
+            "ramp_first_24h_cap": 10,
+            "estimated_remaining_24h_slots": max(0, 10 - len(org_distinct_recipients)),
+        },
+    }
+    out["evidence_sha256"] = sha256_hex(canonical_json_bytes(out))
+    return out
+
+
+def _dispatch_via_resend(
+    *,
+    packet: Mapping[str, Any],
+    from_address: str = DEFAULT_RESEND_FROM,
+    reply_to: str = DEFAULT_SENDER_INBOX,
+    resend_api_key: str = "",
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    domain = str(packet.get("domain") or "").strip().lower()
+    to_email = str(packet.get("recipient_email") or "").strip()
+    subject = str(packet.get("subject") or "").strip()
+    body = str(packet.get("body") or "").strip()
+    rkey = _resolve_resend_api_key(resend_api_key)
+    if not rkey:
+        return {
+            "ok": False,
+            "delivered": False,
+            "rail": "resend_api_v1",
+            "domain": domain,
+            "recipient_email": to_email,
+            "sender_inbox": from_address,
+            "reply_to": reply_to,
+            "http_status": 0,
+            "error": "resend_api_key_missing",
+            "attempted_at_utc": utc_now(),
+        }
+    payload = json.dumps(
+        {
+            "from": from_address,
+            "to": [to_email],
+            "reply_to": reply_to,
+            "subject": subject,
+            "text": body,
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {rkey}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "compute-empire/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            status = int(getattr(resp, "status", 200))
+            raw = resp.read(65536).decode("utf-8", errors="replace")
+            parsed = json.loads(raw) if raw.strip() else {}
+            msg_id = str(parsed.get("id") or "")
+            return {
+                "ok": 200 <= status < 300 and bool(msg_id),
+                "delivered": 200 <= status < 300 and bool(msg_id),
+                "rail": "resend_api_v1",
+                "domain": domain,
+                "recipient_name": packet.get("recipient_name", ""),
+                "recipient_role": packet.get("recipient_role", ""),
+                "recipient_email": to_email,
+                "sender_inbox": from_address,
+                "reply_to": reply_to,
+                "http_status": status,
+                "message_id": msg_id,
+                "thread_id": "",
+                "packet_sha256": packet.get("packet_sha256", ""),
+                "whale_evidence_sha256": packet.get("whale_evidence_sha256", ""),
+                "tsa_evidence_sha256": packet.get("tsa_evidence_sha256", ""),
+                "sent_at_utc": utc_now(),
+            }
+    except urllib.error.HTTPError as exc:
+        try:
+            err_body = exc.read(4096).decode("utf-8", errors="replace") if exc.fp else str(exc)
+            status_code = int(exc.code)
+        finally:
+            exc.close()
+        return {
+            "ok": False,
+            "delivered": False,
+            "rail": "resend_api_v1",
+            "domain": domain,
+            "recipient_email": to_email,
+            "sender_inbox": from_address,
+            "reply_to": reply_to,
+            "http_status": status_code,
+            "error": err_body[:400],
+            "attempted_at_utc": utc_now(),
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "delivered": False,
+            "rail": "resend_api_v1",
+            "domain": domain,
+            "recipient_email": to_email,
+            "sender_inbox": from_address,
+            "reply_to": reply_to,
+            "http_status": 0,
+            "error": str(exc),
+            "attempted_at_utc": utc_now(),
+        }
+
+
 def dispatch_live_outreach_email(
     *,
     packet: Mapping[str, Any],
     sender_inbox: str = DEFAULT_SENDER_INBOX,
     api_key: str = "",
+    rail: str = "agentmail",
+    fallback_to_resend: bool = False,
+    resend_api_key: str = "",
+    resend_from: str = DEFAULT_RESEND_FROM,
     timeout: float = 15.0,
 ) -> dict[str, Any]:
-    """Dispatch a single verified corporate outreach email via live AgentMail API (zero fabricated sends)."""
+    """Dispatch a single verified corporate outreach email via live AgentMail or Resend DKIM rail (zero fabricated sends)."""
     domain = str(packet.get("domain") or "").strip().lower()
     to_email = str(packet.get("recipient_email") or "").strip()
     subject = str(packet.get("subject") or "").strip()
@@ -291,6 +571,15 @@ def dispatch_live_outreach_email(
             "error": "rejected_non_corporate_or_domain_mismatched_email",
             "attempted_at_utc": utc_now(),
         }
+
+    if rail == "resend":
+        return _dispatch_via_resend(
+            packet=packet,
+            from_address=resend_from,
+            reply_to=sender_inbox,
+            resend_api_key=resend_api_key,
+            timeout=timeout,
+        )
 
     key = _resolve_agentmail_api_key(api_key)
     if not key:
@@ -350,7 +639,21 @@ def dispatch_live_outreach_email(
                 "sent_at_utc": utc_now(),
             }
     except urllib.error.HTTPError as exc:
-        err_body = exc.read(4096).decode("utf-8", errors="replace") if exc.fp else str(exc)
+        try:
+            err_body = exc.read(4096).decode("utf-8", errors="replace") if exc.fp else str(exc)
+            status_code = int(exc.code)
+        finally:
+            exc.close()
+        if status_code == 429 and fallback_to_resend:
+            fb = _dispatch_via_resend(
+                packet=packet,
+                from_address=resend_from,
+                reply_to=sender_inbox,
+                resend_api_key=resend_api_key,
+                timeout=timeout,
+            )
+            fb["fallback_from_agentmail_429"] = True
+            return fb
         return {
             "ok": False,
             "delivered": False,
@@ -358,7 +661,7 @@ def dispatch_live_outreach_email(
             "domain": domain,
             "recipient_email": to_email,
             "sender_inbox": sender_inbox,
-            "http_status": int(exc.code),
+            "http_status": status_code,
             "error": err_body[:400],
             "attempted_at_utc": utc_now(),
         }

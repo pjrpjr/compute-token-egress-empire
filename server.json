@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.pjrpjr/compute-token-egress-empire",
   "title": "Compute & Zero-Egress Arbitrage Clearinghouse",
-  "description": "50%-off transparent SLA smart LLM gateway, AWS/GCP->R2 zero-egress Terraform patches, RFC-3161 SLA outage claims, and exact-Fraction compute clearing via Creem & Base USDC x402.",
-  "version": "1.0.0",
+  "description": "50%-off multi-provider smart LLM gateway, real V5-083 zero-egress object proxy ($0.015/GB), instant sandbox & Base USDC x402 key minter, live whale audits, blind-pod credit co-op, and compute warrants.",
+  "version": "2.0.0",
   "repository": {
     "url": "https://github.com/pjrpjr/compute-token-egress-empire",
     "source": "github"
   },
-  "websiteUrl": "https://pjrpjr.github.io/compute-token-egress-empire/",
+  "websiteUrl": "https://empire.fastmesh.dev/",
   "remotes": [
     {
       "type": "streamable-http",
