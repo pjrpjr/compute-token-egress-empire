@@ -1,0 +1,31 @@
+{
+  "schema_version": "empire-fractal-peers/1.0",
+  "project_id": "dd188a10-d672-4b7c-a209-9c2a630c86ba",
+  "deadline_utc": "2026-12-11T20:39:00Z",
+  "deadline_cst": "2026-12-12T04:39:00+08:00",
+  "hard_target_usd": 10000,
+  "hard_target_agreements": 1,
+  "model_note": "Spawned on 100%-quota claude-opus-5-5-high because active gemini-4-neon-xhigh reached 3% remaining quota; Founder retains full model sovereignty.",
+  "peers": {
+    "M0-planner": {
+      "conversation_id": "173a359b-2de6-40db-bf17-bb668fcceb0e",
+      "role": "L1/L2 planning & constitution anchor (equal peer)"
+    },
+    "M1-outage-sla-class-strike": {
+      "conversation_id": "cb0fd7ac-8b81-44bd-978a-741df0febb32",
+      "title": "【帝国分形·M1】物理层故障抢跑 × 批量SLA集体索赔模块 (100x核弹A)"
+    },
+    "M2-opm-depin-delta-neutral": {
+      "conversation_id": "baf31b52-a49d-41b5-a773-9849132cd439",
+      "title": "【帝国分形·M2】零本金OPM DePIN排放代挖 × Delta中性套保模块 (100x核弹B)"
+    },
+    "M3-channel-parasite-egress-bank": {
+      "conversation_id": "bfce9237-2220-4348-9867-a646f067a5c2",
+      "title": "【帝国分形·M3】上游1对1000渠道寄生 × 出网托管包干与算力央行模块 (100x核弹C+D)"
+    },
+    "M4-cash-closer": {
+      "conversation_id": "c4e79aa8-2131-465d-8231-6b23db294047",
+      "title": "【帝国分形·M4】独立合龙出击与变现总责模块 · 72h冲击$10k+首份分成协议"
+    }
+  }
+}
