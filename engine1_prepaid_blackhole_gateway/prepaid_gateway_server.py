@@ -66,6 +66,11 @@ X402_PAY_TO = os.environ.get("EMPIRE_PAY_TO", "0x3A12566500467fa34987BB54791E450
 BAZAAR_URL = os.environ.get("BAZAAR_STORE_URL", "https://bazaar.fastmesh.dev").rstrip("/")
 PUBLIC_GATEWAY_URL = os.environ.get("EMPIRE_PUBLIC_URL", "https://empire.fastmesh.dev").rstrip("/")
 CREEM_WALLET_URL = f"{BAZAAR_URL}/wallet"
+CREEM_CHECKOUT_SPRINT_1500 = "https://www.creem.io/product/prod_1ceyOXpAIyQJRjEFFovKlJ"
+CREEM_CHECKOUT_SPRINT_2500 = "https://www.creem.io/product/prod_4reQ90GqSfwwbdk0px4mio"
+CREEM_CHECKOUT_STARTER_2700 = "https://www.creem.io/product/prod_245Wwylayu4fIkyp32cpcq"
+CREEM_CHECKOUT_PARTNER_5000 = "https://www.creem.io/product/prod_5KSiO61DY6V5TDCs1dYlvP"
+CREEM_CHECKOUT_GROWTH_12960 = "https://www.creem.io/product/prod_57BbGG6M2J1p1KewLrCmOH"
 BASE_RPC_URL = os.environ.get("BASE_RPC_URL", "https://mainnet.base.org")
 ERC20_TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 
@@ -119,6 +124,7 @@ MANAGED_EGRESS_TIERS: Dict[str, Dict[str, Any]] = {
         "hard_spend_cap_usd": 2700,
         "billing_cycle": "annual_prepaid",
         "est_gross_margin_pct": 97.78,
+        "creem_checkout_url": CREEM_CHECKOUT_STARTER_2700,
     },
     "growth_50tb_annual": {
         "label": "Growth 50 TB/mo Managed Zero-Egress (Annual Prepaid)",
@@ -130,6 +136,7 @@ MANAGED_EGRESS_TIERS: Dict[str, Dict[str, Any]] = {
         "hard_spend_cap_usd": 12960,
         "billing_cycle": "annual_prepaid",
         "est_gross_margin_pct": 97.69,
+        "creem_checkout_url": CREEM_CHECKOUT_GROWTH_12960,
     },
     "scale_200tb_annual": {
         "label": "Scale 200 TB/mo Managed Zero-Egress (Annual Prepaid)",
@@ -174,6 +181,7 @@ MANAGED_EGRESS_TIERS: Dict[str, Dict[str, Any]] = {
         "hard_spend_cap_usd": 2500,
         "billing_cycle": "one_time_fixed_48h",
         "est_gross_margin_pct": 98.00,
+        "creem_checkout_url": CREEM_CHECKOUT_SPRINT_2500,
     },
 }
 
@@ -375,25 +383,27 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
     <div id="calcTableWrap" style="margin-top:12px"></div>
   </div>
 
-  <h2>2. Turnkey Managed Zero-Egress Packages (Hard Spend Cap &middot; Annual Prepay Cash Discount)</h2>
+  <h2>2. Turnkey Managed Zero-Egress Packages (Hard Spend Cap &middot; Instant Corporate Card Checkout)</h2>
   <div class="grid">
     <div class="card">
       <h3>Starter &middot; 10 TB/mo (120 TB/yr)</h3>
       <div class="price">$2,700 / yr prepaid</div>
       <p class="muted">AWS egress alone: $10,800/yr &middot; Effective $0.0225/GB (<strong>75% off AWS</strong>) &middot; Hard spend cap &middot; $0 surprise bills &middot; Or $270/mo PAYG.</p>
-      <button class="btn2 tierPick" data-tier="starter_10tb_annual" data-eg="10000" type="button">Select Starter ($2,700/yr)</button>
+      <a class="btn" href="{CREEM_CHECKOUT_STARTER_2700}" target="_blank" rel="noopener">Pay $2,700 by Corporate Card</a>
+      <button class="btn2 tierPick" data-tier="starter_10tb_annual" data-eg="10000" type="button">Invoice / PO Lock-In</button>
     </div>
     <div class="card">
       <h3>Growth &middot; 50 TB/mo (600 TB/yr)</h3>
       <div class="price">$12,960 / yr prepaid</div>
       <p class="muted">AWS egress alone: $54,000/yr &middot; Effective $0.0216/GB (<strong>76% off AWS</strong>) &middot; Automated B2 ($0.006/GB) + R2 hot tier &middot; Or $1,350/mo PAYG.</p>
-      <button class="btn tierPick" data-tier="growth_50tb_annual" data-eg="50000" type="button">Select Growth ($12,960/yr)</button>
+      <a class="btn" href="{CREEM_CHECKOUT_GROWTH_12960}" target="_blank" rel="noopener">Pay $12,960 by Corporate Card</a>
+      <button class="btn2 tierPick" data-tier="growth_50tb_annual" data-eg="50000" type="button">Invoice / PO Lock-In</button>
     </div>
     <div class="card">
       <h3>Scale &middot; 200 TB/mo (2.4 PB/yr)</h3>
       <div class="price">$49,680 / yr prepaid</div>
       <p class="muted">AWS egress alone: $216,000/yr &middot; Effective $0.0207/GB (<strong>77% off AWS</strong>) &middot; Dedicated edge cluster + RFC-3161 SLA witness &middot; Or $5,400/mo PAYG.</p>
-      <button class="btn2 tierPick" data-tier="scale_200tb_annual" data-eg="200000" type="button">Select Scale ($49,680/yr)</button>
+      <button class="btn2 tierPick" data-tier="scale_200tb_annual" data-eg="200000" type="button">Lock Scale Plan ($49,680/yr)</button>
     </div>
   </div>
 
@@ -510,26 +520,28 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
   <h1>Monetize Every AWS/Cloudflare/AI Bill Across Your Portfolio or MSP Clients</h1>
   <p class="lead">Built for <strong>AWS MSPs, FinOps Consultancies, VC Platform / Portfolio Ops, Fractional CTOs, and AI Gateway Maintainers (LiteLLM / Infracost / OpenCost / Portkey / Helicone)</strong>. Send clients a 1-click live <code>/audit/&lt;domain&gt;?ref=YOUR_ID</code> dossier or drop in our 1-line FinOps plugin &mdash; earn <strong>15% lifetime recurring cash (20% at 10+ managed clients)</strong> settled via Base USDC or corporate wire.</p>
   <div>
-    <a class="btn" href="#signup">Sign 15%-20% Partner Agreement (Instant)</a>
+    <a class="btn" href="{CREEM_CHECKOUT_PARTNER_5000}" target="_blank" rel="noopener">Founding Partner Unlimited License ($5,000 Card)</a>
+    <a class="btn2" href="#signup">Sign $0-to-Join 15%-20% Rev-Share Agreement</a>
     <a class="btn2" href="/egress">30%-of-AWS Managed Egress Calc</a>
     <a class="btn2" href="/">Gateway Home</a>
   </div>
 
   <div class="grid">
     <div class="card">
+      <h3>Founding Partner License</h3>
+      <div class="price">$5,000 One-Time</div>
+      <p class="muted">Unlimited December white-label client egress &amp; SLA forensic dossiers, immediate 20% volume rev-share tier, and zero-credential Bedrock/Azure expiring-credit liquidation desk for your portfolio.</p>
+      <a class="btn" href="{CREEM_CHECKOUT_PARTNER_5000}" target="_blank" rel="noopener">Pay $5,000 by Corporate Card</a>
+    </div>
+    <div class="card">
       <h3>Managed Zero-Egress Tollbooth</h3>
       <div class="price">$405 - $9,936 / client / yr</div>
-      <p class="muted">15%-20% payout on every Starter ($2,700/yr), Growth ($12,960/yr), or Scale ($49,680/yr) annual prepaid zero-egress client.</p>
+      <p class="muted">15%-20% lifetime rev-share on every Starter ($2,700/yr), Growth ($12,960/yr), or Scale ($49,680/yr) annual prepaid zero-egress client.</p>
     </div>
     <div class="card">
-      <h3>40% Contingency Audits &amp; SLA Claims</h3>
-      <div class="price">15%-20% of Collected Fee</div>
-      <p class="muted">$0 upfront for your client. We deliver live CloudFront/S3 header proofs, R2 2027/B2 migration &amp; RFC-3161 SLA claims.</p>
-    </div>
-    <div class="card">
-      <h3>50%-Off LLM Gateway + Blind Pods</h3>
-      <div class="price">15%-20% Recurring API Cut</div>
-      <p class="muted">Drop our base URL into LiteLLM, Portkey, or Helicone. Your clients cut LLM spend 50%; you earn lifetime revenue share on every settled deposit.</p>
+      <h3>50%-Off LLM Gateway &amp; Blind Pods</h3>
+      <div class="price">15%-20% Recurring Split</div>
+      <p class="muted">Drop our base URL into LiteLLM, Portkey, or Helicone, or liquidate expiring startup AWS Bedrock / Azure credits at 0 root keys shared.</p>
     </div>
   </div>
 
@@ -817,8 +829,13 @@ footer{{margin-top:28px;font-size:13px;color:var(--ink2)}}
         <div id="engReceipt" class="receipt"></div>
       </div>
       <div>
-        <h3>Option 2: $2,500 48-Hour Fast-Track (Fixed Fee)</h3>
-        <p>Keep <strong>100% of every dollar recovered and saved</strong>. Flat $2,500 fixed fee covers complete 48-hour SLA filing dossier, RFC-3161 legal witness sealing, and turnkey R2 2027 / Backblaze B2 zero-egress Terraform cutover. Payable via Corporate Invoice, Card/Apple Pay (<a href="{CREEM_WALLET_URL}">Creem</a>), or optional programmatic USDC.</p>
+        <h3>Option 2: $2,500 48-Hour Fast-Track Sprint (Fixed Fee)</h3>
+        <p>Keep <strong>100% of every dollar recovered and saved</strong>. Flat $2,500 fixed engineering sprint covers complete 48-hour RFC-3161 SLA forensic evidence sealing, vendor billing dossier assembly, and turnkey R2 2027 / Backblaze B2 zero-egress Terraform cutover.</p>
+        <div style="margin:10px 0 14px">
+          <a class="btn" href="{CREEM_CHECKOUT_SPRINT_2500}" target="_blank" rel="noopener">Pay $2,500 Fast-Track Sprint by Corporate Card</a>
+          <a class="btn2" href="{CREEM_CHECKOUT_SPRINT_1500}" target="_blank" rel="noopener" style="margin-top:8px">$1,500 SLA Forensic Pack Only (Card)</a>
+        </div>
+        <p style="font-size:13px;color:var(--ink2)">Need a corporate PO / ACH / Wire invoice instead of card? Lock your 48-hour slot below:</p>
         <form id="ftForm">
           <label>Full Name &amp; Title</label><input name="contact_name" required placeholder="Alex Rivera, VP Engineering">
           <label>Corporate Email</label><input name="contact_email" type="email" required placeholder="finance@{dom}">
@@ -1928,6 +1945,13 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                             "sandbox_endpoint": f"{PUBLIC_GATEWAY_URL}/v1/keys/sandbox",
                             "x402_mint_endpoint": f"{PUBLIC_GATEWAY_URL}/v1/keys/mint-x402",
                             "creem_wallet_url": CREEM_WALLET_URL,
+                            "creem_live_checkouts": {
+                                "sprint_1500": CREEM_CHECKOUT_SPRINT_1500,
+                                "sprint_2500": CREEM_CHECKOUT_SPRINT_2500,
+                                "starter_2700": CREEM_CHECKOUT_STARTER_2700,
+                                "partner_5000": CREEM_CHECKOUT_PARTNER_5000,
+                                "growth_12960": CREEM_CHECKOUT_GROWTH_12960,
+                            },
                             "x402_pay_to": X402_PAY_TO,
                         }
                     ).encode("utf-8"),

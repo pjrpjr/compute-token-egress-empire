@@ -62,6 +62,9 @@ class TestM3EgressAndPartners(unittest.TestCase):
         self.assertIn("emp_part_acme_1234", eg)
         self.assertIn("$12,960 / yr", eg)
         self.assertIn("$0.0185", eg)
+        self.assertIn("prod_245Wwylayu4fIkyp32cpcq", eg)
+        self.assertIn("prod_57BbGG6M2J1p1KewLrCmOH", eg)
+        self.assertIn("prod_5KSiO61DY6V5TDCs1dYlvP", build_partner_portal_html())
 
     def test_03_live_http_partner_signup_egress_engage_and_x402_commission_conservation(self) -> None:
         tx_valid = "0x" + "9" * 64
