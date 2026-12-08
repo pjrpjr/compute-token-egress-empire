@@ -16,16 +16,43 @@
       "title": "【帝国分形·M1】物理层故障抢跑 × 批量SLA集体索赔模块 (100x核弹A)"
     },
     "M2-opm-depin-delta-neutral": {
-      "conversation_id": "baf31b52-a49d-41b5-a773-9849132cd439",
-      "title": "【帝国分形·M2】零本金OPM DePIN排放代挖 × Delta中性套保模块 (100x核弹B)"
+      "conversation_id": "d05b4835-bd1e-47a1-a589-69f30044277a",
+      "title": "【帝国分形·M2】零本金OPM DePIN排放代挖 × Delta中性套保模块 (100x核弹B)",
+      "swarm_unlocked": false,
+      "spawned_at_utc": "2026-12-08T21:58:08Z",
+      "cash_promoted_proof": null
     },
     "M3-channel-parasite-egress-bank": {
-      "conversation_id": "bfce9237-2220-4348-9867-a646f067a5c2",
-      "title": "【帝国分形·M3】上游1对1000渠道寄生 × 出网托管包干与算力央行模块 (100x核弹C+D)"
+      "conversation_id": "6588bbdf-4ce8-4073-8516-8b0be2d474ca",
+      "title": "【帝国分形·M3】上游1对1000渠道寄生 × 出网托管包干与算力央行模块 (100x核弹C+D)",
+      "swarm_unlocked": false,
+      "spawned_at_utc": "2026-12-08T21:58:12Z",
+      "cash_promoted_proof": null
     },
     "M4-cash-closer": {
-      "conversation_id": "c4e79aa8-2131-465d-8231-6b23db294047",
-      "title": "【帝国分形·M4】独立合龙出击与变现总责模块 · 72h冲击$10k+首份分成协议"
+      "conversation_id": "4593e774-db38-4548-8e16-a06caf325846",
+      "title": "【帝国分形·M4】独立合龙出击与变现总责模块 · 72h冲击$10k+首份分成协议",
+      "swarm_unlocked": false,
+      "spawned_at_utc": "2026-12-08T21:58:15Z",
+      "cash_promoted_proof": null
     }
-  }
+  },
+  "archived_shells": [
+    {
+      "slug": "M2-opm-depin-delta-neutral",
+      "conversation_id": "baf31b52-a49d-41b5-a773-9849132cd439",
+      "archived_at_utc": "2026-12-08T21:58:08Z"
+    },
+    {
+      "slug": "M3-channel-parasite-egress-bank",
+      "conversation_id": "bfce9237-2220-4348-9867-a646f067a5c2",
+      "archived_at_utc": "2026-12-08T21:58:12Z"
+    },
+    {
+      "slug": "M4-cash-closer",
+      "conversation_id": "c4e79aa8-2131-465d-8231-6b23db294047",
+      "archived_at_utc": "2026-12-08T21:58:15Z"
+    }
+  ],
+  "updated_at_utc": "2026-12-08T21:58:15Z"
 }

@@ -1,0 +1,30 @@
+{
+  "empire-pareto-100x": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python3 ../tools/empire_delta_hook.py --event SessionStart",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python3 ../tools/empire_delta_hook.py --event PreInvocation",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ../tools/empire_delta_hook.py --event PreToolUse",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
