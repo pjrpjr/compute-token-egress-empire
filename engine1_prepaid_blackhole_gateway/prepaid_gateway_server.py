@@ -276,7 +276,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
       <h3>5. 50%-Off Multi-Provider LLM Gateway</h3>
       <div class="price">50% OFF Retail</div>
       <p>Drop-in OpenAI/Anthropic compatible <code>/v1/chat/completions</code> &amp; <code>/v1/messages</code> with exact-Fraction accounting, semantic caching, and automatic 429/5xx failover.</p>
-      <a class="btn2" href="{CREEM_WALLET_URL}">Corporate Card Top-Up ($9-$249)</a>
+      <a class="btn2" href="{CREEM_WALLET_URL}">Corporate Card Top-Up via Creem ($9-$249)</a>
     </div>
     <div class="card">
       <h3>6. Open-Source CI/CD FinOps Guard (MIT)</h3>
