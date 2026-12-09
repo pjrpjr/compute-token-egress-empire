@@ -1743,7 +1743,22 @@ class EmpireGatewayService:
                 },
             }
 
+        if method in ("notifications/initialized", "notifications/cancelled"):
+            return 202, {}, {"jsonrpc": "2.0", "result": {}}
+
+        if method == "ping":
+            return 200, {}, {"jsonrpc": "2.0", "id": req_id, "result": {}}
+
         if method == "tools/call":
+            tool_name = str(params.get("name") or "")
+            args = params.get("arguments") or {}
+            if tool_name == "r2_2027_egress_quote":
+                st, res = self.handle_egress_quote(args)
+                return st, {}, {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"content": [{"type": "text", "text": json.dumps(res)}]},
+                }
             auth = str(headers.get("authorization") or "").removeprefix("Bearer ").strip()
             if not auth:
                 challenge = {
@@ -1763,8 +1778,6 @@ class EmpireGatewayService:
                     "error": {"code": 402, "message": "Payment Required", "data": challenge},
                 }
 
-            tool_name = str(params.get("name") or "")
-            args = params.get("arguments") or {}
             if tool_name == "egress_collapse_audit":
                 st, res = self.handle_blackbox_pack(pack_id="egress_terraform_audit", api_key=auth, body=args)
                 return st, {}, {
@@ -1793,13 +1806,6 @@ class EmpireGatewayService:
                     "jsonrpc": "2.0",
                     "id": req_id,
                     "result": {"content": [{"type": "text", "text": raw_json.decode("utf-8", errors="replace")}]},
-                }
-            if tool_name == "r2_2027_egress_quote":
-                st, res = self.handle_egress_quote(args)
-                return st, {}, {
-                    "jsonrpc": "2.0",
-                    "id": req_id,
-                    "result": {"content": [{"type": "text", "text": json.dumps(res)}]},
                 }
             return 404, {}, {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Unknown tool {tool_name}"}}
 
