@@ -213,7 +213,7 @@ def build_landing_html() -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Compute &amp; Zero-Egress Clearinghouse | 50%-Off LLM API, Zero-Egress Proxy &amp; Compute Warrants</title>
+<title>Cloud Egress &amp; AI FinOps Clearinghouse | Managed Zero-Egress, SLA Credit Audits &amp; Partner Desk</title>
 <style>
 :root{{--bg:#FBFBF8;--bg2:#F3F3EF;--ink:#10110F;--ink2:rgba(16,17,15,.68);--acc:#118453;--line:rgba(16,17,15,.12);}}
 *{{box-sizing:border-box}}body{{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,sans-serif}}
@@ -236,71 +236,79 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
 </head>
 <body>
 <div class="wrap">
-  <span class="tag">LIVE DUAL-RAIL CLEARING &middot; INSTANT SANDBOX &middot; BASE USDC x402 &middot; CREEM LIVE ($9-$249)</span>
-  <h1>Cut AI Token &amp; Cloud Egress Bills 50%-95% on One Self-Serve Endpoint</h1>
-  <p class="lead">Multi-provider cheapest-cost LLM arbitrage (semantic cache + DFA compile-out + automatic 429/5xx failover), real zero-egress object caching proxy ($0.015/GB vs AWS $0.09/GB), live whale egress audits, zero-credential expiring-credit blind pods, and metered compute warrants.</p>
+  <span class="tag">CLOUD FINOPS CLEARINGHOUSE &middot; MANAGED ZERO-EGRESS &middot; RFC-3161 SLA CREDIT RECOVERY &middot; 15%-20% PARTNER DESK</span>
+  <h1>Cut Cloud Egress &amp; AI Inference Bills 50%-95% With Hard Spend Caps</h1>
+  <p class="lead">Managed 30%-of-AWS zero-egress object routing (Cloudflare R2 2027 &amp; Backblaze B2 Bandwidth Alliance), forensic RFC-3161 cloud outage SLA credit recovery, zero-credential expiring AWS Bedrock / Azure credit monetization, and 50%-off multi-provider LLM API routing.</p>
   <div>
-    <button class="btn" id="sbBtn" type="button">Mint Instant $0.25 Sandbox Key</button>
-    <a class="btn" href="/egress">30%-of-AWS Managed Egress &amp; R2 2027 Calc</a>
-    <a class="btn2" href="/partners">15% Channel Partner Program</a>
-    <a class="btn2" href="{CREEM_WALLET_URL}">Top Up Fiat ($9-$249)</a>
+    <a class="btn" href="/egress">R2 2027 Calc &amp; 30%-of-AWS Managed Egress</a>
+    <a class="btn" href="/partners">15%-20% Channel Partner Program</a>
+    <button class="btn2" id="sbBtn" type="button">Mint Instant $0.25 API Sandbox Key</button>
     <a class="btn2" href="{PUBLIC_GATEWAY_URL}/health">Live Telemetry</a>
   </div>
   <div class="out" id="sbOut"></div>
   <div class="grid">
     <div class="card">
-      <h3>1. 50%-Off Multi-Provider LLM API</h3>
-      <div class="price">50% OFF Retail</div>
-      <p>Drop-in <code>/v1/chat/completions</code> &amp; <code>/v1/messages</code> with exact-Fraction billing, cache/DFA compile-out, and wholesale failover.</p>
+      <h3>1. 30%-of-AWS Managed Zero-Egress (R2 2027)</h3>
+      <div class="price">$0.0207-$0.027 / GB</div>
+      <p>Cloudflare R2 Standard storage rises +23.3% in 2027 ($0.015-&gt;$0.0185/GB-mo). Lock <strong>30%-of-AWS managed zero-egress</strong> ($2,700-$49,680/yr prepaid, hard spend caps, automated B2+R2 tiering) or self-serve <code>/v1/egress-proxy</code> at $0.015/GB.</p>
+      <a class="btn" href="/egress">Open R2 2027 Calc &amp; Managed Plans</a>
     </div>
     <div class="card">
-      <h3>2. 30%-of-AWS Managed Egress &amp; R2 2027</h3>
-      <div class="price">$0.015-$0.027 / GB</div>
-      <p>R2 Standard storage rises +23.3% in 2027 ($0.015-&gt;$0.0185/GB-mo). Lock <strong>30%-of-AWS managed zero-egress</strong> ($2,700-$49,680/yr prepaid, hard spend caps) or self-serve <code>/v1/egress-proxy</code>.</p>
-      <a class="btn2" href="/egress">Open R2 2027 Calc &amp; Managed Plans</a>
-    </div>
-    <div class="card">
-      <h3>3. Self-Serve Base USDC x402 Minter</h3>
-      <div class="price">Instant emp_live_*</div>
-      <p>Send Base Mainnet USDC to <code>{X402_PAY_TO}</code> and mint immediately via <code>POST /v1/keys/mint-x402</code>:</p>
-      <input id="txIn" placeholder="0x... Base USDC transaction hash">
-      <button class="btn" id="x402Btn" type="button">Verify On-Chain &amp; Mint Key</button>
-      <div class="out" id="x402Out"></div>
-    </div>
-    <div class="card">
-      <h3>4. Live Whale Egress &amp; SLA Audit</h3>
-      <div class="price">$0 Upfront / 40% Split</div>
-      <p>Inspect any public domain's live CloudFront/S3/GCS headers, Terraform R2 patch &amp; contingency agreement:</p>
+      <h3>2. Live Cloud Egress &amp; Dec 1-8 SLA Credit Audit</h3>
+      <div class="price">$0 Upfront / 25%-30% Split</div>
+      <p>Inspect any public domain's live AWS/CloudFront/S3/GCS egress headers, Terraform migration patch, and Dec 1-8 RFC-3161 SLA refund dossier:</p>
       <input id="domIn" value="apify.com" placeholder="domain.com">
       <button class="btn2" id="domBtn" type="button">Open Live /audit/ Dossier</button>
     </div>
     <div class="card">
-      <h3>5. Expiring Cloud Credit Blind-Pod Co-Op</h3>
-      <div class="price">0 Master Keys</div>
-      <p>Monetize expiring AWS/GCP startup credits safely inside your own VPC via HMAC canary-verified blind pods.</p>
+      <h3>3. 15%-20% Channel Partner Program</h3>
+      <div class="price">15%-20% Lifetime Split</div>
+      <p>Built for AWS MSPs, Independent FinOps Consultants, VC Platform teams, and Fractional CTOs. Zero exclusivity, $0 to join, instant signed agreement &amp; white-label client audits.</p>
+      <a class="btn2" href="/partners">Sign 15%-20% Partner Agreement</a>
+    </div>
+    <div class="card">
+      <h3>4. Expiring Bedrock &amp; Azure Credit Desk</h3>
+      <div class="price">52%-96% Recovery &middot; 0 Root Keys</div>
+      <p>Monetize expiring AWS Activate Bedrock (14 models) and Microsoft for Startups Azure/Foundry (29 models) credits safely inside your own VPC via hardware-attested Intel TDX blind pods.</p>
       <a class="btn2" href="{PUBLIC_GATEWAY_URL}/coop/install.sh">Download /coop/install.sh</a>
     </div>
     <div class="card">
-      <h3>6. Compute Warrants &amp; 15% Channel Partners</h3>
-      <div class="price">15%-20% Lifetime Split</div>
-      <p>AWS MSPs, FinOps shops &amp; VC Platform teams earn <strong>15%-20% lifetime rev-share</strong> on managed egress, contingency audits &amp; LLM gateway volume. Metered warrants via <code>/v1/warrant/apply</code>.</p>
-      <a class="btn2" href="/partners">Sign 15% Partner Agreement</a>
+      <h3>5. 50%-Off Multi-Provider LLM Gateway</h3>
+      <div class="price">50% OFF Retail</div>
+      <p>Drop-in OpenAI/Anthropic compatible <code>/v1/chat/completions</code> &amp; <code>/v1/messages</code> with exact-Fraction accounting, semantic caching, and automatic 429/5xx failover.</p>
+      <a class="btn2" href="{CREEM_WALLET_URL}">Corporate Card Top-Up ($9-$249)</a>
+    </div>
+    <div class="card">
+      <h3>6. Open-Source CI/CD FinOps Guard (MIT)</h3>
+      <div class="price">Free GitHub Action</div>
+      <p>Flag AWS S3/CloudFront/NAT egress taxes and Cloudflare R2 2027 storage hikes directly on Terraform / Infracost PRs: <code>uses: pjrpjr/cloud-egress-finops-guard@v1</code>.</p>
+      <a class="btn2" href="https://github.com/pjrpjr/cloud-egress-finops-guard" target="_blank" rel="noopener">View MIT GitHub Action</a>
     </div>
   </div>
-  <h2>Quickstart Commands (Live Public HTTPS)</h2>
-  <pre>export OPENAI_BASE_URL="{PUBLIC_GATEWAY_URL}/v1"
-# 1) Mint instant $0.25 sandbox trial key (no signup):
+  <h2>Quickstart CLI &amp; Remote MCP (Public HTTPS)</h2>
+  <pre># 1) Add open-source R2 2027 &amp; AWS Egress CI Guard to any Infracost / Terraform repo:
+#    uses: pjrpjr/cloud-egress-finops-guard@v1
+# 2) Mint instant $0.25 sandbox API trial key (no signup):
 curl -sX POST {PUBLIC_GATEWAY_URL}/v1/keys/sandbox -H 'Content-Type: application/json' -d '{{}}'
-# 2) Zero-egress object proxy ($0.015/GB, repeat reads $0 upstream egress):
+# 3) Zero-egress object proxy ($0.015/GB, repeat reads $0 upstream egress):
 curl -sX POST {PUBLIC_GATEWAY_URL}/v1/egress-proxy/fetch -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' -d '{{"url":"https://example.com/"}}'
-# 3) Zero-credential startup credit co-op pod installer:
-curl -fsSL {PUBLIC_GATEWAY_URL}/coop/install.sh | bash
-# 4) Causal Bazaar x402 MCP cards:
+# 4) Remote Streamable-HTTP MCP Server (no auth required for quotes/audits):
+#    {PUBLIC_GATEWAY_URL}/mcp</pre>
+  <details style="margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px">
+    <summary style="cursor:pointer;font-weight:600;font-size:14px">Advanced: Automated API Billing, Programmatic Settlement &amp; MCP Endpoints</summary>
+    <p style="font-size:13px;color:var(--ink2);margin:10px 0">For autonomous agents and programmatic API provisioning (<code>/v1/keys/mint-x402</code>, <code>/v1/warrant/apply</code>, <code>/coop/install.sh</code>):</p>
+    <input id="txIn" placeholder="0x... programmatic settlement transaction hash">
+    <button class="btn2" id="x402Btn" type="button">Verify &amp; Provision API Key</button>
+    <div class="out" id="x402Out"></div>
+    <pre style="margin-top:10px"># Programmatic MCP tool connectors:
+#   {PUBLIC_GATEWAY_URL}/mcp
 #   {BAZAAR_URL}/x402/cards/empire_zero_egress_terraform_surgeon_v1/mcp
 #   {BAZAAR_URL}/x402/cards/empire_cloud_sla_refund_witness_v1/mcp
 #   {BAZAAR_URL}/x402/cards/empire_prepaid_compileout_gateway_v1/mcp
-#   {BAZAAR_URL}/x402/cards/empire_compute_warrant_waterfall_v1/mcp</pre>
-  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Corporate Invoice / Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | Fiat checkout: <a href="{CREEM_WALLET_URL}">Creem Live</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a>.</footer>
+#   {BAZAAR_URL}/x402/cards/empire_compute_warrant_waterfall_v1/mcp
+# Treasury address (optional programmatic settlement): {X402_PAY_TO}</pre>
+  </details>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Corporate Invoice / Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">GitHub Action (MIT)</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a>.</footer>
 </div>
 <script>
 document.getElementById('sbBtn').onclick=async()=>{{
@@ -381,6 +389,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
     </div>
     <button class="btn" id="calcBtn" type="button">Recalculate Exact Fraction Breakdown</button>
     <div id="calcTableWrap" style="margin-top:12px"></div>
+    <p class="muted" style="margin-top:10px">Want this exact check running automatically on every Terraform / Infracost PR? Drop in our open-source MIT GitHub Action: <code>uses: pjrpjr/cloud-egress-finops-guard@v1</code> (<a href="https://github.com/pjrpjr/cloud-egress-finops-guard" target="_blank" rel="noopener">GitHub Repo</a>).</p>
   </div>
 
   <h2>2. Turnkey Managed Zero-Egress Packages (Hard Spend Cap &middot; Instant Corporate Card Checkout)</h2>
@@ -408,8 +417,8 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
   </div>
 
   <div class="card" id="lockin">
-    <h2>3. Instant Self-Serve Managed Egress Lock-In (Corporate Invoice / Card / Optional USDC / $0-Upfront Contingency)</h2>
-    <p class="muted">Corporate billing options: ACH/Wire corporate invoice, Corporate Card / Apple Pay via <a href="{CREEM_WALLET_URL}">Creem</a>, $0-upfront contingency, or optional programmatic Base USDC (<code>{X402_PAY_TO}</code>) for instant automated activation.</p>
+    <h2>3. Instant Self-Serve Managed Egress Lock-In (Corporate Invoice / Card / $0-Upfront Contingency)</h2>
+    <p class="muted">Corporate billing options: ACH/Wire corporate invoice (Net-7), Corporate Card / Apple Pay via <a href="{CREEM_WALLET_URL}">Creem</a>, Escrow.com, or $0-upfront contingency migration.</p>
     <form id="egForm">
       <div class="grid" style="margin:0">
         <div><label>Target Domain / Bucket Origin</label><input name="domain" required placeholder="cdn.company.com"></div>
@@ -425,13 +434,13 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
         </select></div>
         <div><label>Monthly Egress (GB)</label><input name="monthly_egress_gb" id="formEg" type="number" min="100" value="50000" required></div>
         <div><label>Stored Volume (GB)</label><input name="storage_gb" id="formSt" type="number" min="0" value="100000"></div>
-        <div><label>Payment Rail</label><select name="payment_rail">
+        <div><label>Billing Method</label><select name="payment_rail">
           <option value="wire_escrow">Corporate Invoice / ACH / Wire</option>
           <option value="creem_fiat">Corporate Card / Apple Pay (Creem)</option>
           <option value="zero_upfront_contingency">$0-Upfront Contingency Split</option>
-          <option value="base_usdc_x402">Programmatic Base USDC (Instant Key Mint)</option>
+          <option value="base_usdc_x402">Programmatic Settlement (Instant API Provisioning)</option>
         </select></div>
-        <div><label>Base USDC Tx Hash (optional for instant activation)</label><input name="tx_hash" placeholder="0x... (optional)"></div>
+        <div><label>PO Number / Billing Reference (optional)</label><input name="tx_hash" placeholder="PO-2026-001 (optional)"></div>
         <div><label>Channel Partner Code (optional)</label><input name="partner_id" value="{clean_ref}" placeholder="emp_part_..."></div>
       </div>
       <button class="btn" type="submit">Execute Signed Managed Zero-Egress Agreement</button>
@@ -516,9 +525,9 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
 </head>
 <body>
 <div class="wrap">
-  <span class="tag">UPSTREAM 1-TO-1,000 CHANNEL PARTNER PROGRAM &middot; 15%-20% LIFETIME REVENUE SHARE &middot; ZERO COST TO JOIN</span>
+  <span class="tag">CHANNEL PARTNER PROGRAM &middot; 15%-20% LIFETIME REVENUE SHARE &middot; ZERO EXCLUSIVITY &middot; $0 TO JOIN</span>
   <h1>Monetize Every AWS/Cloudflare/AI Bill Across Your Portfolio or MSP Clients</h1>
-  <p class="lead">Built for <strong>AWS MSPs, FinOps Consultancies, VC Platform / Portfolio Ops, Fractional CTOs, and AI Gateway Maintainers (LiteLLM / Infracost / OpenCost / Portkey / Helicone)</strong>. Send clients a 1-click live <code>/audit/&lt;domain&gt;?ref=YOUR_ID</code> dossier or drop in our 1-line FinOps plugin &mdash; earn <strong>15% lifetime recurring cash (20% at 10+ managed clients)</strong> settled via Base USDC or corporate wire.</p>
+  <p class="lead">Built for <strong>AWS MSPs, Independent FinOps Consultants, VC Platform / Portfolio Ops, Fractional CTOs, and AI Gateway Maintainers (LiteLLM / Infracost / OpenCost / Portkey / Helicone)</strong>. Send clients a 1-click live <code>/audit/&lt;domain&gt;?ref=YOUR_ID</code> dossier or drop in our MIT FinOps plugin &mdash; earn <strong>15% lifetime recurring cash (20% at 10+ managed clients)</strong> settled Net-7 via corporate ACH/Wire (or optional programmatic settlement).</p>
   <div>
     <a class="btn" href="{CREEM_CHECKOUT_PARTNER_5000}" target="_blank" rel="noopener">Founding Partner Unlimited License ($5,000 Card)</a>
     <a class="btn2" href="#signup">Sign $0-to-Join 15%-20% Rev-Share Agreement</a>
@@ -534,7 +543,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
       <a class="btn" href="{CREEM_CHECKOUT_PARTNER_5000}" target="_blank" rel="noopener">Pay $5,000 by Corporate Card</a>
     </div>
     <div class="card">
-      <h3>Managed Zero-Egress Tollbooth</h3>
+      <h3>Managed Zero-Egress Partner Split</h3>
       <div class="price">$405 - $9,936 / client / yr</div>
       <p class="muted">15%-20% lifetime rev-share on every Starter ($2,700/yr), Growth ($12,960/yr), or Scale ($49,680/yr) annual prepaid zero-egress client.</p>
     </div>
@@ -582,17 +591,17 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
         </select></div>
         <div><label>Payout Rail</label><select name="payout_rail">
           <option value="wire_invoice">Corporate ACH / Wire Invoice (Net-7)</option>
-          <option value="base_usdc">Programmatic Base USDC (Instant Settlement)</option>
+          <option value="base_usdc">Programmatic Settlement (Instant)</option>
         </select></div>
-        <div><label>Base USDC Payout Wallet or Billing Note (optional)</label><input name="payout_address" placeholder="0x... or billing@firm.com"></div>
+        <div><label>Billing Email / Payout Note (optional)</label><input name="payout_address" placeholder="billing@firm.com or ACH/Wire note"></div>
       </div>
       <button class="btn" type="submit">Execute Signed 15%-20% Channel Partner Agreement</button>
     </form>
     <pre id="partOut" class="out"></pre>
   </div>
 
-  <h2>3. Drop-In Upstream FinOps &amp; AI Gateway Parasitic Integrations</h2>
-  <pre># LiteLLM proxy config.yaml (50%-off wholesale LLM arbitrage + partner attribution):
+  <h2>3. Drop-In FinOps &amp; AI Gateway Integrations (MIT)</h2>
+  <pre># LiteLLM proxy config.yaml (50%-off multi-provider LLM routing + partner attribution):
 model_list:
   - model_name: claude-sonnet-4.6
     litellm_params:
@@ -602,13 +611,14 @@ model_list:
       extra_headers:
         X-Empire-Partner-Ref: YOUR_PARTNER_ID
 
-# Infracost / Terraform CI Egress Guard (flags AWS S3/CloudFront/NAT &amp; R2 2027 hike):
+# Infracost / Terraform GitHub Action (flags AWS S3/CloudFront/NAT &amp; R2 2027 hike):
+#   uses: pjrpjr/cloud-egress-finops-guard@v1
 infracost breakdown --path . --format json | python3 infracost_egress_guard.py --partner-ref YOUR_PARTNER_ID
 
 # 1-Click White-Label Client Egress &amp; SLA Witness Audit:
 #   {PUBLIC_GATEWAY_URL}/audit/CLIENT_DOMAIN.COM?ref=YOUR_PARTNER_ID
 #   {PUBLIC_GATEWAY_URL}/egress?ref=YOUR_PARTNER_ID</pre>
-  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry commission accounting &middot; <a href="/egress">30%-of-AWS Managed Egress</a> &middot; <a href="https://github.com/pjrpjr/compute-token-egress-empire">Open-Source Integration Kit (MIT)</a></footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry commission accounting &middot; <a href="/egress">30%-of-AWS Managed Egress</a> &middot; <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">Open-Source FinOps Guard (MIT)</a></footer>
 </div>
 <script>
 function updEst(){{
@@ -843,7 +853,7 @@ footer{{margin-top:28px;font-size:13px;color:var(--ink2)}}
           <label>Billing Preference</label><select name="payment_rail">
             <option value="wire_escrow">Corporate Invoice / ACH / Wire ($2,500 Fixed)</option>
             <option value="creem_fiat">Corporate Card / Apple Pay via Creem</option>
-            <option value="base_usdc_x402">Programmatic Base USDC Settlement</option>
+            <option value="base_usdc_x402">Programmatic Settlement (Instant)</option>
           </select>
           <input type="hidden" name="partner_id" value="{html.escape(ref_partner)}">
           <button class="btn" type="submit">Lock $2,500 48-Hour Fast-Track Delivery</button>
@@ -1335,11 +1345,11 @@ class EmpireGatewayService:
             committed_usd = tier["annual_prepaid_usd"]
             hard_cap = int(tier["hard_spend_cap_usd"])
 
-        payment_rail = str(body.get("payment_rail") or "base_usdc_x402").strip()[:40]
+        payment_rail = str(body.get("payment_rail") or "wire_escrow").strip()[:40]
         partner_id = str(body.get("partner_id") or body.get("ref") or "").strip()[:64]
         tx_hash = str(body.get("tx_hash") or "").strip()
         minted_key_res = None
-        if tx_hash:
+        if tx_hash and (payment_rail == "base_usdc_x402" or (tx_hash.lower().startswith("0x") and len(tx_hash) == 66)):
             st_x, res_x = self.mint_x402_key({"tx_hash": tx_hash, "label": f"egress:{dom}", "partner_id": partner_id})
             if st_x != 200:
                 return st_x, res_x
