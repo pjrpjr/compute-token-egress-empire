@@ -1729,13 +1729,39 @@ class EmpireGatewayService:
                         },
                         {
                             "name": "r2_2027_egress_quote",
-                            "description": "Compare AWS/GCP vs Cloudflare R2 2027 (+23.3% storage hike) vs Backblaze B2 Alliance vs Empire 30%-of-AWS managed egress with hard spend caps.",
+                            "description": "FREE keyless exact-Fraction quote comparing AWS/GCP vs Cloudflare R2 2027 (+23.3% storage hike) vs Backblaze B2 Alliance vs 30%-of-AWS managed zero-egress with hard spend caps.",
                             "inputSchema": {
                                 "type": "object",
                                 "properties": {
                                     "source_cloud": {"type": "string"},
                                     "monthly_egress_gb": {"type": "integer"},
                                     "storage_gb": {"type": "integer"},
+                                },
+                            },
+                        },
+                        {
+                            "name": "audit_domain_egress_sla",
+                            "description": "FREE keyless live DNS/HTTPS egress header audit and Dec 1-8 cloud outage RFC-3161 SLA refund dossier for any public domain.",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "domain": {"type": "string", "description": "Public domain to audit, e.g. firecrawl.dev or cdn.company.com"},
+                                },
+                                "required": ["domain"],
+                            },
+                        },
+                        {
+                            "name": "channel_partner_program",
+                            "description": "FREE keyless 15%-20% lifetime recurring FinOps/MSP/VC channel partner terms (or pass partner_name, company_name, partner_domain, contact_email to sign instantly).",
+                            "inputSchema": {
+                                "type": "object",
+                                "properties": {
+                                    "partner_name": {"type": "string"},
+                                    "company_name": {"type": "string"},
+                                    "partner_domain": {"type": "string"},
+                                    "contact_email": {"type": "string"},
+                                    "partner_type": {"type": "string"},
+                                    "managed_client_count": {"type": "integer"},
                                 },
                             },
                         },
@@ -1754,6 +1780,57 @@ class EmpireGatewayService:
             args = params.get("arguments") or {}
             if tool_name == "r2_2027_egress_quote":
                 st, res = self.handle_egress_quote(args)
+                if isinstance(res, dict) and res.get("ok"):
+                    res = {
+                        **res,
+                        "managed_egress_url": f"{PUBLIC_GATEWAY_URL}/egress",
+                        "partner_program_url": f"{PUBLIC_GATEWAY_URL}/partners",
+                        "github_action_mit": "https://github.com/pjrpjr/cloud-egress-finops-guard",
+                        "creem_starter_2700_url": CREEM_CHECKOUT_STARTER_2700,
+                        "creem_growth_12960_url": CREEM_CHECKOUT_GROWTH_12960,
+                        "direct_finops_desk": "finops@fastmesh.dev",
+                    }
+                return st, {}, {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"content": [{"type": "text", "text": json.dumps(res)}]},
+                }
+            if tool_name == "audit_domain_egress_sla":
+                dom = str(args.get("domain") or "").strip()
+                st, dossier = self.resolve_domain_audit(dom)
+                if isinstance(dossier, dict) and st == 200:
+                    clean_dom = str(dossier.get("domain") or dom).strip().lower()
+                    dossier = {
+                        **dossier,
+                        "live_audit_url": f"{PUBLIC_GATEWAY_URL}/audit/{clean_dom}",
+                        "managed_egress_url": f"{PUBLIC_GATEWAY_URL}/egress",
+                        "creem_sprint_2500_url": CREEM_CHECKOUT_SPRINT_2500,
+                        "creem_forensic_1500_url": CREEM_CHECKOUT_SPRINT_1500,
+                        "direct_finops_desk": "finops@fastmesh.dev",
+                    }
+                return st, {}, {
+                    "jsonrpc": "2.0",
+                    "id": req_id,
+                    "result": {"content": [{"type": "text", "text": json.dumps(dossier)}]},
+                }
+            if tool_name == "channel_partner_program":
+                if all(str(args.get(k) or "").strip() for k in ("partner_name", "company_name", "partner_domain", "contact_email")):
+                    st, res = self.handle_partner_register(args)
+                else:
+                    st = 200
+                    res = {
+                        "ok": True,
+                        "program": "Cloud FinOps 15%-20% Lifetime Recurring Channel Partner Program",
+                        "cost_to_join_usd": 0,
+                        "exclusivity": "none",
+                        "standard_rev_share_pct": 15,
+                        "volume_rev_share_pct": 20,
+                        "payout_rails": ["Corporate ACH / Wire Net-7", "Programmatic Settlement"],
+                        "expiring_credit_desk": "52%-96% recovery on expiring AWS Bedrock (14 models) & Azure/Foundry (29 models) credits via zero-root-key Intel TDX pods",
+                        "self_serve_portal_url": f"{PUBLIC_GATEWAY_URL}/partners",
+                        "founding_partner_license_5000_url": CREEM_CHECKOUT_PARTNER_5000,
+                        "direct_finops_desk": "finops@fastmesh.dev",
+                    }
                 return st, {}, {
                     "jsonrpc": "2.0",
                     "id": req_id,
