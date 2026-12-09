@@ -486,7 +486,7 @@ document.getElementById('stGb').oninput=runCalc;
 document.getElementById('quickLeadForm').onsubmit=async(ev)=>{{
   ev.preventDefault();
   const f=new FormData(ev.target);
-  const dom=String(f.get('domain')||'').trim().toLowerCase().replace(/^https?:\/\//,'').split('/')[0];
+  const dom=String(f.get('domain')||'').trim().toLowerCase().replace(/^https?:\\/\\//,'').split('/')[0];
   const em=String(f.get('contact_email')||'').trim();
   const eg=Math.max(100,Number(document.getElementById('egGb').value||50000));
   const st=Math.max(0,Number(document.getElementById('stGb').value||0));
