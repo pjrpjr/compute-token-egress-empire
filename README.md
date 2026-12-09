@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/pjrpjr/compute-token-egress-empire/actions/workflows/ci.yml/badge.svg)](https://github.com/pjrpjr/compute-token-egress-empire/actions/workflows/ci.yml)
 [![Release v2.1.0](https://img.shields.io/github/v/release/pjrpjr/compute-token-egress-empire)](https://github.com/pjrpjr/compute-token-egress-empire/releases/tag/v2.1.0)
+[![Glama MCP Connector](https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire)
+[![Serverdex MCP](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-pjrpjr-compute-token-egress-empire?utm_source=badge)
 
 Zero-dependency Python 3.12+ & Node.js FinOps toolkit and hosted clearinghouse for cutting **AWS/GCP/Azure internet egress bills (70%–95%)**, auditing **Cloudflare R2 2027 pricing changes (+23.3% storage hike)**, recovering **contractual cloud & CI SLA bill credits** (with live Sectigo RFC-3161 timestamps), and routing **multi-provider LLM workloads at 50% below frontier retail**.
 

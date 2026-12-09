@@ -308,7 +308,7 @@ curl -sX POST {PUBLIC_GATEWAY_URL}/v1/egress-proxy/fetch -H "Authorization: Bear
 #   {BAZAAR_URL}/x402/cards/empire_compute_warrant_waterfall_v1/mcp
 # Treasury address (optional programmatic settlement): {X402_PAY_TO}</pre>
   </details>
-  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Corporate Invoice / Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">GitHub Action (MIT)</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a>.</footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Corporate Invoice / Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">GitHub Action (MIT)</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a> | <a href="https://serverdex.io/server/io-github-pjrpjr-compute-token-egress-empire">Serverdex MCP</a>.</footer>
 </div>
 <script>
 document.getElementById('sbBtn').onclick=async()=>{{
@@ -458,7 +458,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
     <pre id="egOut" class="out"></pre>
   </div>
 
-  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry conservation ledger &middot; Hard prepaid spend caps &middot; <a href="/partners">15% Channel Partner Portal</a> &middot; <a href="/audit/apify.com">Sample Live /audit/ Dossier</a> &middot; <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">GitHub Action (MIT)</a> &middot; <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a> &middot; <a href="/pricing">JSON Pricing</a></footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry conservation ledger &middot; Hard prepaid spend caps &middot; <a href="/partners">15% Channel Partner Portal</a> &middot; <a href="/audit/apify.com">Sample Live /audit/ Dossier</a> &middot; <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">GitHub Action (MIT)</a> &middot; <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a> &middot; <a href="https://serverdex.io/server/io-github-pjrpjr-compute-token-egress-empire">Serverdex MCP</a> &middot; <a href="/pricing">JSON Pricing</a></footer>
 </div>
 <script>
 async function runCalc(){{
@@ -1868,6 +1868,22 @@ class EmpireGatewayService:
                             "description": "Non-exclusive $0-upfront FinOps/MSP/VC partner rev-share terms & expiring Bedrock/Azure credit desk.",
                             "mimeType": "application/json",
                         },
+                    ]
+                },
+            }
+
+        if method == "resources/templates/list":
+            return 200, {}, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "resourceTemplates": [
+                        {
+                            "uriTemplate": "egress://audit/{domain}",
+                            "name": "Live Domain Egress & SLA Outage Audit",
+                            "description": "Live DNS/HTTPS header egress & Dec 1-8 cloud outage SLA dossier for any public domain.",
+                            "mimeType": "application/json",
+                        }
                     ]
                 },
             }
