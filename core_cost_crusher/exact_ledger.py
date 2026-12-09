@@ -226,6 +226,16 @@ class ExactEmpireLedger:
                     updated_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_egress_partner ON managed_egress_contracts(partner_id);
+                CREATE TABLE IF NOT EXISTS funnel_hits (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    route_group TEXT NOT NULL,
+                    path_sample TEXT NOT NULL,
+                    ref_partner TEXT NOT NULL DEFAULT '',
+                    ua_class TEXT NOT NULL DEFAULT 'browser',
+                    hit_epoch INTEGER NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_funnel_hits_time ON funnel_hits(hit_epoch, route_group);
                 """
             )
             conn.commit()
@@ -922,6 +932,48 @@ class ExactEmpireLedger:
             "total_commission_accrued_usd": usd_str(new_comm),
             "ledger_tx_id": tx["tx_id"],
         }
+
+    def record_funnel_hit(
+        self, *, route_group: str, path_sample: str, ref_partner: str = "", ua_class: str = "browser"
+    ) -> None:
+        import time as _time
+
+        try:
+            with closing(self._connect()) as conn:
+                conn.execute(
+                    """
+                    INSERT INTO funnel_hits(route_group, path_sample, ref_partner, ua_class, hit_epoch, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (route_group[:48], path_sample[:120], ref_partner[:64], ua_class[:24], int(_time.time()), utc_now()),
+                )
+                conn.commit()
+        except sqlite3.Error:
+            return
+
+    def funnel_hits_summary_24h(self) -> dict[str, Any]:
+        import time as _time
+
+        cutoff = int(_time.time()) - 86400
+        by_route: dict[str, int] = {}
+        total = 0
+        try:
+            with closing(self._connect()) as conn:
+                for row in conn.execute(
+                    "SELECT route_group, COUNT(*) AS c FROM funnel_hits WHERE hit_epoch >= ? GROUP BY route_group",
+                    (cutoff,),
+                ):
+                    by_route[str(row["route_group"])] = int(row["c"])
+                    total += int(row["c"])
+                recent = [
+                    {"route": r["route_group"], "path": r["path_sample"], "ref": r["ref_partner"], "ua": r["ua_class"], "at": r["created_at"]}
+                    for r in conn.execute(
+                        "SELECT route_group, path_sample, ref_partner, ua_class, created_at FROM funnel_hits ORDER BY id DESC LIMIT 10"
+                    )
+                ]
+        except sqlite3.Error:
+            recent = []
+        return {"hits_24h_total": total, "by_route": by_route, "recent": recent}
 
     def channel_telemetry_counts(self) -> dict[str, int]:
         with closing(self._connect()) as conn:

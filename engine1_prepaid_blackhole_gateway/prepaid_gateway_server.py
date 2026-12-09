@@ -1848,6 +1848,18 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
             except ValueError:
                 return raw, {}
 
+        def _track_hit(self, route_group: str, path_sample: str, ref_partner: str = "") -> None:
+            ua = str(self.headers.get("User-Agent") or "").lower()
+            if any(b in ua for b in ("bot", "crawl", "spider", "slurp", "headless")):
+                ua_cls = "bot"
+            elif any(c in ua for c in ("curl", "python", "httpx", "axios", "go-http")):
+                ua_cls = "api_cli"
+            else:
+                ua_cls = "browser"
+            service.ledger.record_funnel_hit(
+                route_group=route_group, path_sample=path_sample, ref_partner=ref_partner, ua_class=ua_cls
+            )
+
         def do_OPTIONS(self) -> None:  # noqa: N802
             self._send(204, b"")
 
@@ -1857,17 +1869,21 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
             qs = parse_qs(parsed.query)
 
             if path == "/":
+                self._track_hit("home", "/")
                 self._send(200, build_landing_html().encode("utf-8"), "text/html; charset=utf-8")
                 return
             if path in ("/egress", "/egress/"):
                 ref_p = (qs.get("ref") or qs.get("partner_id") or [""])[0]
+                self._track_hit("egress", path, ref_p)
                 self._send(200, build_managed_egress_html(ref_partner=ref_p).encode("utf-8"), "text/html; charset=utf-8")
                 return
             if path in ("/partners", "/partners/"):
+                self._track_hit("partners", path)
                 self._send(200, build_partner_portal_html().encode("utf-8"), "text/html; charset=utf-8")
                 return
             if path == "/v1/egress/quote":
                 q_params = {k: (v[0] if v else "") for k, v in qs.items()}
+                self._track_hit("egress_quote_api", path)
                 st, q_res = service.handle_egress_quote(q_params)
                 self._send(st, json.dumps(q_res).encode("utf-8"))
                 return
@@ -1892,6 +1908,7 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                     "upstream_providers_configured": service.configured_upstream_providers(),
                     "egress_proxy_cache": service.egress_proxy.cache_stats(),
                     "channel_telemetry": service.ledger.channel_telemetry_counts(),
+                    "funnel_hits_24h": service.ledger.funnel_hits_summary_24h(),
                     "managed_egress_url": f"{PUBLIC_GATEWAY_URL}/egress",
                     "partners_url": f"{PUBLIC_GATEWAY_URL}/partners",
                     "engine4_live_api_mounted": _ENGINE4_LIVE_API_AVAILABLE,
@@ -1969,6 +1986,7 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                 raw_dom = path.removeprefix("/audit/").strip("/")
                 wants_json = raw_dom.endswith(".json")
                 ref_p = (qs.get("ref") or qs.get("partner_id") or [""])[0]
+                self._track_hit("audit_json" if wants_json else "audit_html", path[:120], ref_p)
                 st, dossier = service.resolve_domain_audit(raw_dom)
                 if st != 200 or wants_json:
                     self._send(st, json.dumps(dossier).encode("utf-8"))
@@ -2089,6 +2107,7 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                 self._send(st, json.dumps(res).encode("utf-8"))
                 return
             if path == "/mcp":
+                self._track_hit("mcp_rpc", f"/mcp:{body.get('method','')}")
                 st, ex_h, res = service.handle_mcp_rpc(body, hdrs)
                 self._send(st, json.dumps(res).encode("utf-8"), extra_headers=ex_h)
                 return
