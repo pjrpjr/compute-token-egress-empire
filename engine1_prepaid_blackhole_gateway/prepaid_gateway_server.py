@@ -300,7 +300,7 @@ curl -fsSL {PUBLIC_GATEWAY_URL}/coop/install.sh | bash
 #   {BAZAAR_URL}/x402/cards/empire_cloud_sla_refund_witness_v1/mcp
 #   {BAZAAR_URL}/x402/cards/empire_prepaid_compileout_gateway_v1/mcp
 #   {BAZAAR_URL}/x402/cards/empire_compute_warrant_waterfall_v1/mcp</pre>
-  <footer>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | Fiat checkout: <a href="{CREEM_WALLET_URL}">Creem Live</a>.</footer>
+  <footer>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | Fiat checkout: <a href="{CREEM_WALLET_URL}">Creem Live</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a>.</footer>
 </div>
 <script>
 document.getElementById('sbBtn').onclick=async()=>{{
