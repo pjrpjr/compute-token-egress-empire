@@ -1679,13 +1679,15 @@ class EmpireGatewayService:
                 "id": req_id,
                 "result": {
                     "protocolVersion": "2024-11-05",
-                    "serverInfo": {"name": "compute-token-egress-empire", "version": "2.0.0"},
+                    "serverInfo": {"name": "compute-token-egress-empire", "version": "2.1.0"},
                     "capabilities": {"tools": {}},
                     "instructions": (
-                        "Sovereign Compute & Zero-Egress Clearinghouse: 50%-off multi-provider LLM proxy, "
-                        "real V5-083 zero-egress object proxy ($0.015/GB), AWS/GCP->R2 Terraform patches, "
-                        f"and RFC-3161 SLA claims. Mint an instant $0.25 trial key via POST {PUBLIC_GATEWAY_URL}/v1/keys/sandbox "
-                        f"or mint a funded emp_live_* key via Base USDC x402 ({X402_PAY_TO}) / Creem ({CREEM_WALLET_URL})."
+                        "Cloud Egress & AI FinOps Clearinghouse (v2.1.0): free live r2_2027_egress_quote tool "
+                        "comparing AWS S3/CloudFront, GCP, Cloudflare R2 2027 (+23.3% storage hike), Backblaze B2 "
+                        "Bandwidth Alliance, and 30%-of-AWS managed zero-egress plans "
+                        f"({PUBLIC_GATEWAY_URL}/egress), plus 15%-20% channel partner desk ({PUBLIC_GATEWAY_URL}/partners), "
+                        "RFC-3161 SLA refund audits, zero-egress object proxy ($0.015/GB), and 50%-off LLM routing. "
+                        f"Mint an instant $0.25 trial key via POST {PUBLIC_GATEWAY_URL}/v1/keys/sandbox."
                     ),
                 },
             }
@@ -1872,6 +1874,17 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
 
         def do_OPTIONS(self) -> None:  # noqa: N802
             self._send(204, b"")
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            path = urlsplit(self.path).path
+            if path in ("/", "/egress", "/egress/", "/partners", "/partners/", "/coop/install.sh") or path.startswith("/audit/"):
+                ctype = "text/plain; charset=utf-8" if path == "/coop/install.sh" else "text/html; charset=utf-8"
+                self._send(200, b"", ctype)
+                return
+            if path in ("/health", "/pricing", "/v1/models", "/v1/egress/quote", "/mcp"):
+                self._send(200, b"", "application/json")
+                return
+            self._send(404, b"", "application/json")
 
         def do_GET(self) -> None:  # noqa: N802
             parsed = urlsplit(self.path)
