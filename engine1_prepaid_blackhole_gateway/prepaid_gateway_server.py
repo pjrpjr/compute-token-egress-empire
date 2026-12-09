@@ -458,7 +458,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
     <pre id="egOut" class="out"></pre>
   </div>
 
-  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry conservation ledger &middot; Hard prepaid spend caps &middot; <a href="/partners">15% Channel Partner Portal</a> &middot; <a href="/audit/apify.com">Sample Live /audit/ Dossier</a> &middot; <a href="/pricing">JSON Pricing</a></footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry conservation ledger &middot; Hard prepaid spend caps &middot; <a href="/partners">15% Channel Partner Portal</a> &middot; <a href="/audit/apify.com">Sample Live /audit/ Dossier</a> &middot; <a href="https://github.com/pjrpjr/cloud-egress-finops-guard">GitHub Action (MIT)</a> &middot; <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a> &middot; <a href="/pricing">JSON Pricing</a></footer>
 </div>
 <script>
 async function runCalc(){{
@@ -1712,7 +1712,7 @@ class EmpireGatewayService:
                 "result": {
                     "protocolVersion": "2024-11-05",
                     "serverInfo": {"name": "compute-token-egress-empire", "version": "2.1.0"},
-                    "capabilities": {"tools": {}},
+                    "capabilities": {"tools": {}, "prompts": {}, "resources": {}},
                     "instructions": (
                         "Cloud Egress & AI FinOps Clearinghouse (v2.1.0): free live r2_2027_egress_quote tool "
                         "comparing AWS S3/CloudFront, GCP, Cloudflare R2 2027 (+23.3% storage hike), Backblaze B2 "
@@ -1806,6 +1806,96 @@ class EmpireGatewayService:
 
         if method == "ping":
             return 200, {}, {"jsonrpc": "2.0", "id": req_id, "result": {}}
+
+        if method == "prompts/list":
+            return 200, {}, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "prompts": [
+                        {
+                            "name": "audit_aws_egress_r2_2027",
+                            "description": "Compare AWS/GCP egress vs Cloudflare R2 2027 (+23.3% storage hike), Backblaze B2 Bandwidth Alliance, and 30%-of-AWS managed zero-egress for a domain.",
+                            "arguments": [
+                                {"name": "domain", "description": "Target domain (e.g. bytescale.com)", "required": True},
+                                {"name": "monthly_egress_gb", "description": "Estimated monthly egress in GB (default 50000)", "required": False},
+                            ],
+                        }
+                    ]
+                },
+            }
+
+        if method == "prompts/get":
+            p_args = params.get("arguments") or {}
+            dom = str(p_args.get("domain") or "example.com")
+            eg = int(p_args.get("monthly_egress_gb") or 50000)
+            return 200, {}, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "description": "Cloud Egress & R2 2027 TCO Audit Prompt",
+                    "messages": [
+                        {
+                            "role": "user",
+                            "content": {
+                                "type": "text",
+                                "text": (
+                                    f"Call audit_domain_egress_sla(domain='{dom}') and "
+                                    f"r2_2027_egress_quote(source_cloud='aws_s3', monthly_egress_gb={eg}) "
+                                    "to generate an exact-Fraction AWS vs R2 2027 (+23.3%) vs Backblaze B2 vs 30%-of-AWS managed egress brief."
+                                ),
+                            },
+                        }
+                    ],
+                },
+            }
+
+        if method == "resources/list":
+            return 200, {}, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "resources": [
+                        {
+                            "uri": "egress://r2-2027-rate-card",
+                            "name": "R2 2027 vs AWS S3/CloudFront vs Backblaze B2 Rate Card",
+                            "description": "Published exact-Fraction egress & storage rates plus 30%-of-AWS managed zero-egress plans.",
+                            "mimeType": "application/json",
+                        },
+                        {
+                            "uri": "egress://channel-partner-terms",
+                            "name": "15%-20% Lifetime Recurring FinOps Channel Partner Program",
+                            "description": "Non-exclusive $0-upfront FinOps/MSP/VC partner rev-share terms & expiring Bedrock/Azure credit desk.",
+                            "mimeType": "application/json",
+                        },
+                    ]
+                },
+            }
+
+        if method == "resources/read":
+            uri = str(params.get("uri") or "egress://r2-2027-rate-card")
+            if uri == "egress://channel-partner-terms":
+                payload = {
+                    "program": "15%-20% Lifetime Recurring Channel Partner Program",
+                    "cost_to_join_usd": 0,
+                    "exclusivity": "none",
+                    "portal_url": f"{PUBLIC_GATEWAY_URL}/partners",
+                    "direct_finops_desk": "finops@fastmesh.dev",
+                    "expiring_credit_desk": "52%-96% recovery on expiring AWS Bedrock & Azure/Foundry credits",
+                }
+            else:
+                _, payload = self.handle_egress_quote({"source_cloud": "aws_s3", "monthly_egress_gb": 50000, "storage_gb": 50000})
+                payload["calculator_url"] = f"{PUBLIC_GATEWAY_URL}/egress"
+                payload["github_action_mit"] = "https://github.com/pjrpjr/cloud-egress-finops-guard"
+            return 200, {}, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "contents": [
+                        {"uri": uri, "mimeType": "application/json", "text": json.dumps(payload)}
+                    ]
+                },
+            }
 
         if method == "server/discover":
             return 200, {}, {
@@ -2266,7 +2356,9 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                 self._send(st, json.dumps(res).encode("utf-8"))
                 return
             if path == "/mcp":
-                self._track_hit("mcp_rpc", f"/mcp:{body.get('method','')}")
+                _m = str(body.get("method") or "")
+                _tn = str((body.get("params") or {}).get("name") or "") if _m == "tools/call" else ""
+                self._track_hit("mcp_rpc", f"/mcp:{_m}:{_tn}" if _tn else f"/mcp:{_m}")
                 st, ex_h, res = service.handle_mcp_rpc(body, hdrs)
                 self._send(st, json.dumps(res).encode("utf-8"), extra_headers=ex_h)
                 return
