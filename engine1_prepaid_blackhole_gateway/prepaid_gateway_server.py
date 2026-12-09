@@ -300,7 +300,7 @@ curl -fsSL {PUBLIC_GATEWAY_URL}/coop/install.sh | bash
 #   {BAZAAR_URL}/x402/cards/empire_cloud_sla_refund_witness_v1/mcp
 #   {BAZAAR_URL}/x402/cards/empire_prepaid_compileout_gateway_v1/mcp
 #   {BAZAAR_URL}/x402/cards/empire_compute_warrant_waterfall_v1/mcp</pre>
-  <footer>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | Fiat checkout: <a href="{CREEM_WALLET_URL}">Creem Live</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a>.</footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Corporate Invoice / Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry ledger, SSRF fail-closed, $0 charge on upstream failure. Live gateway: <a href="{PUBLIC_GATEWAY_URL}/health">{PUBLIC_GATEWAY_URL}</a> | Fiat checkout: <a href="{CREEM_WALLET_URL}">Creem Live</a> | <a href="https://glama.ai/mcp/connectors/io.github.pjrpjr/compute-token-egress-empire">Glama MCP Connector</a>.</footer>
 </div>
 <script>
 document.getElementById('sbBtn').onclick=async()=>{{
@@ -439,7 +439,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
     <pre id="egOut" class="out"></pre>
   </div>
 
-  <footer>Exact-Fraction double-entry conservation ledger &middot; Hard prepaid spend caps &middot; <a href="/partners">15% Channel Partner Portal</a> &middot; <a href="/audit/apify.com">Sample Live /audit/ Dossier</a> &middot; <a href="/pricing">JSON Pricing</a></footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry conservation ledger &middot; Hard prepaid spend caps &middot; <a href="/partners">15% Channel Partner Portal</a> &middot; <a href="/audit/apify.com">Sample Live /audit/ Dossier</a> &middot; <a href="/pricing">JSON Pricing</a></footer>
 </div>
 <script>
 async function runCalc(){{
@@ -608,7 +608,7 @@ infracost breakdown --path . --format json | python3 infracost_egress_guard.py -
 # 1-Click White-Label Client Egress &amp; SLA Witness Audit:
 #   {PUBLIC_GATEWAY_URL}/audit/CLIENT_DOMAIN.COM?ref=YOUR_PARTNER_ID
 #   {PUBLIC_GATEWAY_URL}/egress?ref=YOUR_PARTNER_ID</pre>
-  <footer>Exact-Fraction double-entry commission accounting &middot; <a href="/egress">30%-of-AWS Managed Egress</a> &middot; <a href="https://github.com/pjrpjr/compute-token-egress-empire">Open-Source Integration Kit (MIT)</a></footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br>Exact-Fraction double-entry commission accounting &middot; <a href="/egress">30%-of-AWS Managed Egress</a> &middot; <a href="https://github.com/pjrpjr/compute-token-egress-empire">Open-Source Integration Kit (MIT)</a></footer>
 </div>
 <script>
 function updEst(){{
@@ -861,7 +861,7 @@ footer{{margin-top:28px;font-size:13px;color:var(--ink2)}}
     <pre>{rclone_cmd}</pre>
     {sla_fallback_html}
   </div>
-  <footer><a href="/">Clearinghouse Home</a> &middot; <a href="/egress{egress_qs}">30%-of-AWS Managed Egress</a> &middot; <a href="/partners">15% Channel Partners</a> &middot; Raw JSON: <a href="/audit/{dom}.json">/audit/{dom}.json</a></footer>
+  <footer><strong>Direct FinOps Desk:</strong> <a href="mailto:finops@fastmesh.dev">finops@fastmesh.dev</a> &mdash; &lt;15m reply | Corporate card, Escrow.com, or Option-1 $0-upfront rev-share.<br><a href="/">Clearinghouse Home</a> &middot; <a href="/egress{egress_qs}">30%-of-AWS Managed Egress</a> &middot; <a href="/partners">15% Channel Partners</a> &middot; Raw JSON: <a href="/audit/{dom}.json">/audit/{dom}.json</a></footer>
 </div>
 <script>
 const copyBtn=document.getElementById('copyDraftBtn');

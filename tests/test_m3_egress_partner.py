@@ -58,6 +58,7 @@ class TestM3EgressAndPartners(unittest.TestCase):
             doc = fn()
             self.assertLess(len(doc.encode("utf-8")), 50_000)
             self.assertNotIn("/Users/", doc)
+            self.assertIn("mailto:finops@fastmesh.dev", doc)
         eg = build_managed_egress_html(ref_partner="emp_part_acme_1234")
         self.assertIn("emp_part_acme_1234", eg)
         self.assertIn("$12,960 / yr", eg)
