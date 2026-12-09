@@ -2264,6 +2264,10 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                 )
                 self._send(st, body_bytes, ctype=ctype, extra_headers=ex_h)
                 return
+            if path in ("/audit", "/audit/"):
+                self._track_hit("audit_html", "/audit/")
+                self._send(302, b"", "text/plain; charset=utf-8", extra_headers={"Location": "/egress"})
+                return
             if path.startswith("/audit/"):
                 raw_dom = path.removeprefix("/audit/").strip("/")
                 wants_json = raw_dom.endswith(".json")
