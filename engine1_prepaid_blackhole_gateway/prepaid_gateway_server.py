@@ -1775,6 +1775,27 @@ class EmpireGatewayService:
         if method == "ping":
             return 200, {}, {"jsonrpc": "2.0", "id": req_id, "result": {}}
 
+        if method == "server/discover":
+            return 200, {}, {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "result": {
+                    "name": "compute-token-egress-empire",
+                    "version": "2.1.0",
+                    "websiteUrl": f"{PUBLIC_GATEWAY_URL}/egress",
+                    "partnersUrl": f"{PUBLIC_GATEWAY_URL}/partners",
+                    "capabilities": {"tools": {}},
+                    "tools": [
+                        "r2_2027_egress_quote",
+                        "audit_domain_egress_sla",
+                        "channel_partner_program",
+                        "egress_collapse_audit",
+                        "smart_route_completion",
+                        "zero_egress_object_proxy",
+                    ],
+                },
+            }
+
         if method == "tools/call":
             tool_name = str(params.get("name") or "")
             args = params.get("arguments") or {}
