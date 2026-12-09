@@ -558,9 +558,9 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
   <h1>Monetize Every AWS/Cloudflare/AI Bill Across Your Portfolio or MSP Clients</h1>
   <p class="lead">Built for <strong>AWS MSPs, Independent FinOps Consultants, VC Platform / Portfolio Ops, Fractional CTOs, and AI Gateway Maintainers (LiteLLM / Infracost / OpenCost / Portkey / Helicone)</strong>. Send clients a 1-click live <code>/audit/&lt;domain&gt;?ref=YOUR_ID</code> dossier or drop in our MIT FinOps plugin &mdash; earn <strong>15% lifetime recurring cash (20% at 10+ managed clients)</strong> settled Net-7 via corporate ACH/Wire (or optional programmatic settlement).</p>
   <div>
-    <a class="btn" href="{CREEM_CHECKOUT_PARTNER_5000}" target="_blank" rel="noopener">Founding Partner Unlimited License ($5,000 Card)</a>
-    <a class="btn2" href="#signup">Sign $0-to-Join 15%-20% Rev-Share Agreement</a>
+    <a class="btn" href="#signup">Get Free 15%-20% Partner ID + White-Label Audit (10s, $0)</a>
     <a class="btn2" href="/egress">30%-of-AWS Managed Egress Calc</a>
+    <a class="btn2" href="{CREEM_CHECKOUT_PARTNER_5000}" target="_blank" rel="noopener">Founding Partner Unlimited License ($5,000)</a>
     <a class="btn2" href="/">Gateway Home</a>
   </div>
 
@@ -597,35 +597,42 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
   </div>
 
   <div class="card" id="signup">
-    <h2>2. Get Your Free 15%-20% Partner Referral ID in 30 Seconds (Non-Exclusive, Zero Legal Friction)</h2>
-    <p class="muted">Zero exclusivity, zero minimum spend, zero upfront cost, cancel anytime. Enter your name and work email to immediately generate your tracked referral ID, white-label client audit URLs, and copy-paste LiteLLM/Infracost/Portkey/Helicone snippets.</p>
+    <h2>2. Get Your Free 15%-20% Partner ID &amp; Instant White-Label Client Audit (10 Seconds, $0)</h2>
+    <p class="muted">Zero exclusivity, zero minimum spend, zero upfront cost, cancel anytime. Enter your name, work email, and an optional client domain to immediately generate your tracked referral ID and a co-branded live <code>/audit/&lt;domain&gt;</code> pitch link you can send straight to any AWS client.</p>
     <form id="partForm">
       <div class="grid" style="margin:0">
         <div><label>Your Name</label><input name="partner_name" required placeholder="Morgan Patel"></div>
         <div><label>Work Email</label><input name="contact_email" type="email" required placeholder="you@firm.com"></div>
-        <div><label>Firm / Practice Name (optional)</label><input name="company_name" placeholder="Auto-filled from email if blank"></div>
-        <div><label>Website Domain (optional)</label><input name="partner_domain" placeholder="firm.com (auto-filled if blank)"></div>
-        <div><label>Channel Type</label><select name="partner_type">
-          <option value="finops_consultancy">Independent FinOps / AWS Consultant</option>
-          <option value="aws_msp">AWS / Cloud MSP</option>
-          <option value="vc_platform">VC Platform / Accelerator / Studio</option>
-          <option value="fractional_cto">Fractional CTO / Infra Advisory</option>
-          <option value="ai_gateway_integrator">AI Gateway / FinOps OSS Integrator</option>
-          <option value="dev_agency">DevOps / Terraform Agency</option>
-        </select></div>
-        <div><label>Active Managed / Portfolio Clients</label><input name="managed_client_count" type="number" min="1" value="10" required></div>
-        <div><label>Revenue Share Tier</label><select name="rev_share_bps">
-          <option value="1500">15% Standard Lifetime Rev-Share (1500 bps)</option>
-          <option value="2000">20% Volume Tier (10+ Managed Clients, 2000 bps)</option>
-        </select></div>
-        <div><label>Payout Rail</label><select name="payout_rail">
-          <option value="wire_invoice">Corporate ACH / Wire Invoice (Net-7)</option>
-          <option value="base_usdc">Programmatic Settlement (Instant)</option>
-        </select></div>
-        <div><label>Billing Email / Payout Note (optional)</label><input name="payout_address" placeholder="billing@firm.com or ACH/Wire note"></div>
+        <div><label>Optional: Client Domain to Audit Now</label><input id="sampleClientDom" placeholder="e.g. bytescale.com or client.com"></div>
       </div>
-      <button class="btn" type="submit">Generate My Free 15%-20% Partner Link Now</button>
+      <details style="margin:8px 0 12px;padding:10px 12px;background:var(--bg2);border-radius:6px">
+        <summary style="cursor:pointer;font-size:13px;font-weight:600">Optional: Firm Name, Payout Rail &amp; Tier (defaults to 15% Net-7 ACH/Wire)</summary>
+        <div class="grid" style="margin:10px 0 0">
+          <div><label>Firm / Practice Name (optional)</label><input name="company_name" placeholder="Auto-filled from email if blank"></div>
+          <div><label>Website Domain (optional)</label><input name="partner_domain" placeholder="firm.com (auto-filled if blank)"></div>
+          <div><label>Channel Type</label><select name="partner_type">
+            <option value="finops_consultancy">Independent FinOps / AWS Consultant</option>
+            <option value="aws_msp">AWS / Cloud MSP</option>
+            <option value="vc_platform">VC Platform / Accelerator / Studio</option>
+            <option value="fractional_cto">Fractional CTO / Infra Advisory</option>
+            <option value="ai_gateway_integrator">AI Gateway / FinOps OSS Integrator</option>
+            <option value="dev_agency">DevOps / Terraform Agency</option>
+          </select></div>
+          <div><label>Active Managed / Portfolio Clients</label><input name="managed_client_count" type="number" min="1" value="10" required></div>
+          <div><label>Revenue Share Tier</label><select name="rev_share_bps">
+            <option value="1500">15% Standard Lifetime Rev-Share (1500 bps)</option>
+            <option value="2000">20% Volume Tier (10+ Managed Clients, 2000 bps)</option>
+          </select></div>
+          <div><label>Payout Rail</label><select name="payout_rail">
+            <option value="wire_invoice">Corporate ACH / Wire Invoice (Net-7)</option>
+            <option value="base_usdc">Programmatic Settlement (Instant)</option>
+          </select></div>
+          <div><label>Billing Email / Payout Note (optional)</label><input name="payout_address" placeholder="billing@firm.com or ACH/Wire note"></div>
+        </div>
+      </details>
+      <button class="btn" type="submit">Generate Partner ID &amp; White-Label Client Audit Now</button>
     </form>
+    <div id="partQuickLink" class="out" style="background:#eef7f2;border:1px solid rgba(17,132,83,.25)"></div>
     <pre id="partOut" class="out"></pre>
   </div>
 
@@ -670,9 +677,18 @@ document.getElementById('partForm').onsubmit=async(ev)=>{{
   body.managed_client_count=Number(body.managed_client_count||1);
   body.rev_share_bps=Number(body.rev_share_bps||1500);
   const box=document.getElementById('partOut');box.style.display='block';box.textContent='Generating your 15%-20% Partner Referral ID...';
+  const ql=document.getElementById('partQuickLink');
   try{{
     const r=await fetch('/v1/partners/register',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(body)}});
-    box.textContent=JSON.stringify(await r.json(),null,2);
+    const d=await r.json();
+    box.textContent=JSON.stringify(d,null,2);
+    if(d.ok&&d.partner_id){{
+      const cDom=(document.getElementById('sampleClientDom').value||'bytescale.com').trim().replace(/^https?:\\/\\//,'').split('/')[0];
+      const auditUrl='/audit/'+encodeURIComponent(cDom)+'?ref='+encodeURIComponent(d.partner_id)+'&partner='+encodeURIComponent(body.company_name);
+      const calcUrl='/egress?ref='+encodeURIComponent(d.partner_id);
+      ql.style.display='block';
+      ql.innerHTML='<strong>Partner ID Ready:</strong> <code>'+d.partner_id+'</code><br><a href="'+auditUrl+'" target="_blank"><strong>Open White-Label Client Audit ('+cDom+') &rarr;</strong></a> &middot; <a href="'+calcUrl+'" target="_blank">Open Tracked Calculator &rarr;</a>';
+    }}
   }}catch(e){{box.textContent='Error: '+String(e);}}
 }};
 </script>
@@ -680,7 +696,7 @@ document.getElementById('partForm').onsubmit=async(ev)=>{{
 </html>"""
 
 
-def render_domain_audit_html(dossier: Mapping[str, Any], ref_partner: str = "") -> str:
+def render_domain_audit_html(dossier: Mapping[str, Any], ref_partner: str = "", partner_brand: str = "") -> str:
     """Render crisp <50KB TG-008 interactive hot-scene SLA witness, egress audit & Option-1/Option-2 engagement page."""
     dom = html.escape(str(dossier.get("domain") or ""))
     raw_cloud = str(dossier.get("sla_provider") or dossier.get("detected_cloud") or "unknown")
@@ -841,6 +857,7 @@ footer{{margin-top:28px;font-size:13px;color:var(--ink2)}}
 <body>
 <div class="wrap">
   <span class="tag">{badge}</span>
+  {(f'<p style="margin:8px 0 0;font-size:13px;color:var(--acc);font-weight:600">Co-Branded FinOps Dossier &middot; Prepared by {html.escape(partner_brand[:80])}' + (f' (Ref: <code>{html.escape(ref_partner[:48])}</code>)' if ref_partner else '') + '</p>') if partner_brand.strip() else ''}
   <h1>Cloud SLA Recovery &amp; Zero-Egress Forensic Dossier: {dom}</h1>
   <p>Measured UTC: <code>{measured}</code> &middot; Witness SHA-256: <code>{ev_sha}</code></p>
   <div class="card kv">
@@ -2251,12 +2268,13 @@ def make_handler(service: EmpireGatewayService, telemetry_provider: Optional[Cal
                 raw_dom = path.removeprefix("/audit/").strip("/")
                 wants_json = raw_dom.endswith(".json")
                 ref_p = (qs.get("ref") or qs.get("partner_id") or [""])[0]
+                p_brand = (qs.get("partner") or qs.get("brand") or [""])[0]
                 self._track_hit("audit_json" if wants_json else "audit_html", path[:120], ref_p)
                 st, dossier = service.resolve_domain_audit(raw_dom)
                 if st != 200 or wants_json:
                     self._send(st, json.dumps(dossier).encode("utf-8"))
                     return
-                self._send(200, render_domain_audit_html(dossier, ref_partner=ref_p).encode("utf-8"), "text/html; charset=utf-8")
+                self._send(200, render_domain_audit_html(dossier, ref_partner=ref_p, partner_brand=p_brand).encode("utf-8"), "text/html; charset=utf-8")
                 return
             if path == "/coop/install.sh":
                 if not _ENGINE4_LIVE_API_AVAILABLE or render_coop_install_sh is None:
