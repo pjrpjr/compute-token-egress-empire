@@ -389,6 +389,16 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
     </div>
     <button class="btn" id="calcBtn" type="button">Recalculate Exact Fraction Breakdown</button>
     <div id="calcTableWrap" style="margin-top:12px"></div>
+    <div style="margin-top:14px;padding:14px;background:var(--bg2);border-radius:6px;border:1px solid var(--line)">
+      <strong>Want a free 1-page migration breakdown &amp; Terraform R2/B2 patch for your domain?</strong>
+      <span class="muted">Zero obligation, no card required &mdash; instant live audit link + &lt;15m engineering review.</span>
+      <form id="quickLeadForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:8px;align-items:end">
+        <div><label>Your Domain / CDN Host</label><input name="domain" required placeholder="cdn.company.com" style="margin:0"></div>
+        <div><label>Work Email</label><input name="contact_email" type="email" required placeholder="you@company.com" style="margin:0"></div>
+        <div><button class="btn" type="submit" style="margin:0;width:100%">Get Free Audit &amp; Quote</button></div>
+      </form>
+      <div id="quickLeadOut" class="out" style="margin-top:8px"></div>
+    </div>
     <p class="muted" style="margin-top:10px">Want this exact check running automatically on every Terraform / Infracost PR? Drop in our open-source MIT GitHub Action: <code>uses: pjrpjr/cloud-egress-finops-guard@v1</code> (<a href="https://github.com/pjrpjr/cloud-egress-finops-guard" target="_blank" rel="noopener">GitHub Repo</a>).</p>
   </div>
 
@@ -443,7 +453,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
         <div><label>PO Number / Billing Reference (optional)</label><input name="tx_hash" placeholder="PO-2026-001 (optional)"></div>
         <div><label>Channel Partner Code (optional)</label><input name="partner_id" value="{clean_ref}" placeholder="emp_part_..."></div>
       </div>
-      <button class="btn" type="submit">Execute Signed Managed Zero-Egress Agreement</button>
+      <button class="btn" type="submit">Lock Managed Rate &amp; Request Activation / Invoice</button>
     </form>
     <pre id="egOut" class="out"></pre>
   </div>
@@ -470,6 +480,25 @@ async function runCalc(){{
   </tbody></table>`;
 }}
 document.getElementById('calcBtn').onclick=runCalc;
+document.getElementById('srcCloud').onchange=runCalc;
+document.getElementById('egGb').oninput=runCalc;
+document.getElementById('stGb').oninput=runCalc;
+document.getElementById('quickLeadForm').onsubmit=async(ev)=>{{
+  ev.preventDefault();
+  const f=new FormData(ev.target);
+  const dom=String(f.get('domain')||'').trim().toLowerCase().replace(/^https?:\/\//,'').split('/')[0];
+  const em=String(f.get('contact_email')||'').trim();
+  const eg=Math.max(100,Number(document.getElementById('egGb').value||50000));
+  const st=Math.max(0,Number(document.getElementById('stGb').value||0));
+  const out=document.getElementById('quickLeadOut');out.style.display='block';out.textContent='Generating your live domain audit & migration quote...';
+  try{{
+    const r=await fetch('/v1/egress/engage',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{domain:dom,company_name:dom,contact_name:'Quick Quote Request',contact_email:em,tier_id:'custom_30pct_aws',monthly_egress_gb:eg,storage_gb:st,payment_rail:'free_quote_request',partner_id:'{clean_ref}'}})}});
+    const d=await r.json();
+    if(d.ok){{
+      out.innerHTML='Quote logged (ID: <code>'+d.contract_id+'</code>) &mdash; our desk will email <code>'+em+'</code> within 15m. <a href="/audit/'+encodeURIComponent(dom)+'"><strong>Open Live /audit/'+dom+' Dossier Now &rarr;</strong></a>';
+    }}else{{out.textContent='Error: '+(d.error||r.status);}}
+  }}catch(e){{out.textContent='Error: '+String(e);}}
+}};
 document.querySelectorAll('.tierPick').forEach(b=>b.onclick=()=>{{
   document.getElementById('tierSel').value=b.dataset.tier;
   document.getElementById('formEg').value=b.dataset.eg;
@@ -568,23 +597,23 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
   </div>
 
   <div class="card" id="signup">
-    <h2>2. Execute Self-Serve Channel Partner Revenue-Share Agreement (SHA-256 + HMAC)</h2>
-    <p class="muted">Zero exclusivity, zero minimum spend, zero upfront cost. Submitting generates your signed cryptographic agreement receipt, tracked referral ID, white-label client audit URLs, and copy-paste LiteLLM/Infracost/Portkey/Helicone integration snippets immediately.</p>
+    <h2>2. Get Your Free 15%-20% Partner Referral ID in 30 Seconds (Non-Exclusive, Zero Legal Friction)</h2>
+    <p class="muted">Zero exclusivity, zero minimum spend, zero upfront cost, cancel anytime. Enter your name and work email to immediately generate your tracked referral ID, white-label client audit URLs, and copy-paste LiteLLM/Infracost/Portkey/Helicone snippets.</p>
     <form id="partForm">
       <div class="grid" style="margin:0">
-        <div><label>Partner Name &amp; Title</label><input name="partner_name" required placeholder="Morgan Patel, Managing Partner"></div>
-        <div><label>Firm / Agency / Fund Name</label><input name="company_name" required placeholder="CloudScale FinOps LLC"></div>
-        <div><label>Corporate Domain</label><input name="partner_domain" required placeholder="cloudscalefinops.com"></div>
-        <div><label>Corporate Email</label><input name="contact_email" type="email" required placeholder="partners@cloudscalefinops.com"></div>
+        <div><label>Your Name</label><input name="partner_name" required placeholder="Morgan Patel"></div>
+        <div><label>Work Email</label><input name="contact_email" type="email" required placeholder="you@firm.com"></div>
+        <div><label>Firm / Practice Name (optional)</label><input name="company_name" placeholder="Auto-filled from email if blank"></div>
+        <div><label>Website Domain (optional)</label><input name="partner_domain" placeholder="firm.com (auto-filled if blank)"></div>
         <div><label>Channel Type</label><select name="partner_type">
+          <option value="finops_consultancy">Independent FinOps / AWS Consultant</option>
           <option value="aws_msp">AWS / Cloud MSP</option>
-          <option value="finops_consultancy">FinOps Consultancy / Cloud Advisor</option>
-          <option value="vc_platform">VC Platform / Portfolio Ops</option>
-          <option value="ai_gateway_integrator">AI Gateway / FinOps OSS Integrator</option>
+          <option value="vc_platform">VC Platform / Accelerator / Studio</option>
           <option value="fractional_cto">Fractional CTO / Infra Advisory</option>
+          <option value="ai_gateway_integrator">AI Gateway / FinOps OSS Integrator</option>
           <option value="dev_agency">DevOps / Terraform Agency</option>
         </select></div>
-        <div><label>Active Managed / Portfolio Clients</label><input name="managed_client_count" type="number" min="1" value="15" required></div>
+        <div><label>Active Managed / Portfolio Clients</label><input name="managed_client_count" type="number" min="1" value="10" required></div>
         <div><label>Revenue Share Tier</label><select name="rev_share_bps">
           <option value="1500">15% Standard Lifetime Rev-Share (1500 bps)</option>
           <option value="2000">20% Volume Tier (10+ Managed Clients, 2000 bps)</option>
@@ -595,7 +624,7 @@ footer{{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);font-s
         </select></div>
         <div><label>Billing Email / Payout Note (optional)</label><input name="payout_address" placeholder="billing@firm.com or ACH/Wire note"></div>
       </div>
-      <button class="btn" type="submit">Execute Signed 15%-20% Channel Partner Agreement</button>
+      <button class="btn" type="submit">Generate My Free 15%-20% Partner Link Now</button>
     </form>
     <pre id="partOut" class="out"></pre>
   </div>
@@ -635,9 +664,12 @@ document.getElementById('partForm').onsubmit=async(ev)=>{{
   ev.preventDefault();
   const f=new FormData(ev.target);
   const body=Object.fromEntries(f.entries());
+  const emDom=(body.contact_email||'').includes('@')?(body.contact_email.split('@')[1]||'').trim():'';
+  if(!body.partner_domain&&emDom) body.partner_domain=emDom;
+  if(!body.company_name) body.company_name=body.partner_domain||body.partner_name||'Independent Advisor';
   body.managed_client_count=Number(body.managed_client_count||1);
   body.rev_share_bps=Number(body.rev_share_bps||1500);
-  const box=document.getElementById('partOut');box.style.display='block';box.textContent='Generating signed SHA-256 channel partner contract...';
+  const box=document.getElementById('partOut');box.style.display='block';box.textContent='Generating your 15%-20% Partner Referral ID...';
   try{{
     const r=await fetch('/v1/partners/register',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(body)}});
     box.textContent=JSON.stringify(await r.json(),null,2);
