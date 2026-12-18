@@ -2,6 +2,8 @@
 
 Pure Python 3.12+ stdlib CLI and Model Context Protocol (MCP) stdio server for cloud egress elimination, SLA outage refund math + RFC-3161 timestamp witnesses, and live Causal Bazaar `x402` Base Mainnet USDC MCP orchestration.
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-pjrpjr-compute-token-egress-empire-9d6c0d82/badge.svg)](https://www.tensorblock.co/mcp/servers/github-pjrpjr-compute-token-egress-empire-9d6c0d82)
+
 ## Features
 
 - **Zero-Float Exact Rational Egress Solver**: Computes exact `fractions.Fraction` monthly/annual savings moving AWS S3/CloudFront, GCP Cloud Storage, or Azure Blob to Cloudflare R2 (`$0.00/GB` egress), Backblaze B2 Bandwidth Alliance, or Oracle Cloud 10 TB Free Tier, emitting runnable Terraform HCL, `rclone sync`, and Envoy route configs.
